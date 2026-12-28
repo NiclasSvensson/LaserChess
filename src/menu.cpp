@@ -1,0 +1,68 @@
+#include <string>
+#include "constants.h"
+#include "menu.h"
+#include "pixeltext.h"
+
+const float BUTTON_WIDTH = 520;
+const float BUTTON_HEIGHT = 72;
+const float BUTTON_LEFT = (WINDOW_WIDTH - BUTTON_WIDTH)/2;
+const float START_TOP = 320;
+const float SIZE_TOP = START_TOP + BUTTON_HEIGHT + 24;
+
+Menu::Menu(const Resource &resource)
+    : resource(resource),
+      size_index(0),
+      start_button({{BUTTON_LEFT, START_TOP}, {BUTTON_WIDTH, BUTTON_HEIGHT}}, "START GAME"),
+      size_button({{BUTTON_LEFT, SIZE_TOP}, {BUTTON_WIDTH, BUTTON_HEIGHT}}, "")
+{
+    UpdateSizeLabel();
+}
+
+void Menu::UpdateSizeLabel() {
+    const std::string size = std::to_string(GetBoardSize());
+    size_button.SetLabel("BOARD SIZE: " + size + "x" + size);
+}
+
+int Menu::GetBoardSize() const {
+    return BOARD_SIZES[size_index];
+}
+
+bool Menu::HandleEvent(const sf::Event &event, sf::Vector2f mouse) {
+    if (size_button.Clicked(event, mouse)) {
+        size_index = (size_index + 1) % BOARD_SIZES.size();
+        UpdateSizeLabel();
+    }
+
+    return start_button.Clicked(event, mouse);
+}
+
+void Menu::Draw(sf::RenderTarget &target, sf::Vector2f mouse) const {
+    // Title with a chunky extruded edge
+    const std::string title = "LASER CHESS";
+    const float scale = 10;
+    const sf::Vector2f position((WINDOW_WIDTH - PixelTextSize(title, scale).x)/2, 140);
+
+    for (int depth = 3; depth >= 1; depth--) {
+        DrawPixelText(target, title, position + sf::Vector2f(0, depth*PIXEL), scale,
+                      depth == 3 ? COLOR_OUTLINE : sf::Color(72, 52, 170));
+    }
+    DrawPixelText(target, title, position, scale, COLOR_CYAN);
+
+    start_button.Draw(target, mouse);
+    size_button.Draw(target, mouse);
+
+    // The four turrets lined up along the bottom
+    const sf::Texture* turrets[] = {
+        &resource.TurretRed(), &resource.TurretBlue(),
+        &resource.TurretGreen(), &resource.TurretYellow()
+    };
+    const float turret_size = TILE_ART_SIZE*3;
+    const float gap = (BUTTON_WIDTH - 4*turret_size)/3;
+
+    for (int i = 0; i < 4; i++) {
+        sf::Sprite sprite(*turrets[i]);
+        sprite.setScale({3, 3});
+        sprite.setPosition({static_cast<float>(static_cast<int>(BUTTON_LEFT + i*(turret_size + gap))), 600});
+        target.draw(sprite);
+    }
+}
