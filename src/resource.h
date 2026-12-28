@@ -9,6 +9,9 @@ class Resource {
         sf::Texture texture_mirror;
         sf::Texture texture_turret_red;
         sf::Texture texture_turret_blue;
+        sf::Texture texture_turret_red_broken;
+        sf::Texture texture_turret_blue_broken;
+        sf::Texture texture_explosion;
         sf::Texture texture_turret_green;
         sf::Texture texture_turret_yellow;
 
@@ -17,6 +20,9 @@ class Resource {
         const sf::Texture& Mirror() const;
         const sf::Texture& TurretRed() const;
         const sf::Texture& TurretBlue() const;
+        const sf::Texture& TurretRedBroken() const;
+        const sf::Texture& TurretBlueBroken() const;
+        const sf::Texture& Explosion() const;
         const sf::Texture& TurretGreen() const;
         const sf::Texture& TurretYellow() const;
 };

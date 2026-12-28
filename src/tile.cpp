@@ -18,6 +18,11 @@ Tile::Tile(const sf::Texture &texture, sf::Vector2f center, float scale)
     sprite.setScale({base_scale, base_scale});
 }
 
+// The new texture must have the same size as the old one
+void Tile::SetTexture(const sf::Texture &texture) {
+    sprite.setTexture(texture);
+}
+
 void Tile::Place(float degrees, float lift) {
     const float scale = base_scale*(1.0f + HOVER_LIFT*hover + lift);
     sprite.setRotation(sf::degrees(degrees));

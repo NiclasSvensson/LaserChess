@@ -30,5 +30,14 @@ const sf::Color COLOR_METAL_LIGHT(126, 136, 168);
 const sf::Color COLOR_HOVER(62, 58, 122);
 const sf::Color COLOR_CYAN(70, 240, 255);
 const sf::Color COLOR_TEXT(240, 255, 255);
+const sf::Color COLOR_PINK(255, 90, 210);
+const sf::Color COLOR_BEAM_RED(255, 56, 76);
+const sf::Color COLOR_BEAM_BLUE(60, 130, 255);
+const sf::Color COLOR_PORTAL(120, 70, 220);
+const sf::Color COLOR_PORTAL_LIGHT(170, 120, 255);
+const sf::Color COLOR_PORTAL_DARK(34, 14, 70);
+
+// Mouse position that is never on top of anything
+const sf::Vector2f MOUSE_NOWHERE(-1, -1);
 
 #endif

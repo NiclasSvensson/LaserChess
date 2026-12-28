@@ -1,19 +1,34 @@
 #ifndef BOARD
 #define BOARD
 
+#include <optional>
 #include <vector>
 #include <SFML/Graphics.hpp>
 #include "button.h"
+#include "explosion.h"
+#include "laser.h"
 #include "mirror.h"
 #include "resource.h"
 #include "turret.h"
 
 class Board {
     private:
+        const Resource &resource;
         int size;
-        std::vector<Mirror> mirrors;
-        std::vector<Turret> turrets;
+        int scale;                          // Size of one sprite pixel on the screen
+        std::vector<Mirror> mirrors;        // Row by row
+        std::vector<Turret> turrets;        // Top and bottom turret of each column in turn
+        std::vector<Explosion> explosions;
+        std::optional<Laser> laser;         // Empty when nobody is shooting
+        std::optional<int> shooter;         // Turret waiting for mirrors to stop turning
+        std::optional<int> target;          // Turret the current laser will break
         Button back_button;
+
+        // Row and column 0 to size-1 are mirrors, row -1 and size are turrets
+        sf::Vector2f Center(int row, int col) const;
+        bool IsBusy() const;
+        void Fire(int index);
+        void DrawBackMirrors(sf::RenderTarget &target) const;
 
     public:
         Board(int size, const Resource &resource);

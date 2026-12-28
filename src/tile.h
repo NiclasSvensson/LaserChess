@@ -12,6 +12,7 @@ class Tile {
         float hover;        // 0 = not hovered, 1 = fully hovered
 
     protected:
+        void SetTexture(const sf::Texture &texture);
         // Lift is how much bigger the tile is drawn, on top of the hover effect
         void Place(float degrees, float lift);
 

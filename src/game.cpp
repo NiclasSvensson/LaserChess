@@ -1,6 +1,7 @@
+#include "constants.h"
 #include "game.h"
 
-Game::Game() : menu(resource), mouse(-1, -1) {}
+Game::Game() : menu(resource), mouse(MOUSE_NOWHERE) {}
 
 void Game::HandleEvent(const sf::Event &event, const sf::RenderTarget &target) {
     if (const auto* moved = event.getIf<sf::Event::MouseMoved>())
@@ -10,7 +11,7 @@ void Game::HandleEvent(const sf::Event &event, const sf::RenderTarget &target) {
     else if (const auto* release = event.getIf<sf::Event::MouseButtonReleased>())
         mouse = target.mapPixelToCoords(release->position);
     else if (event.is<sf::Event::MouseLeft>())
-        mouse = {-1, -1};
+        mouse = MOUSE_NOWHERE;
 
     if (board) {
         if (board->HandleEvent(event, mouse))

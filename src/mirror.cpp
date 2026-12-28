@@ -16,6 +16,19 @@ bool Mirror::IsRotating() const {
     return pending > 0;
 }
 
+// The tunnel is horizontal in the art and turns together with the mirror
+bool Mirror::LetsThrough(sf::Vector2i direction) const {
+    const bool tunnel_horizontal = turns % 2 == 0;
+    return tunnel_horizontal == (direction.x != 0);
+}
+
+// The mirror leans like / in the art, and like a backslash after one turn
+sf::Vector2i Mirror::Bounce(sf::Vector2i direction) const {
+    if (turns % 2 == 0)
+        return {-direction.y, -direction.x};
+    return {direction.y, direction.x};
+}
+
 void Mirror::Update(float seconds, sf::Vector2f mouse) {
     UpdateHover(seconds, mouse);
 
