@@ -7,7 +7,7 @@ const float HOVER_LIFT = 0.16f;             // How much bigger a hovered tile is
 const int HOVER_BRIGHTNESS = 185;           // 255 = unchanged, lower = darker
 
 Tile::Tile(const sf::Texture &texture, sf::Vector2f center, float scale)
-    : sprite(texture), hover(0.0f)
+    : sprite(texture), hover(0.0f), brightness(1.0f)
 {
     const float size = TILE_ART_SIZE*scale;
     base_scale = size/texture.getSize().x;
@@ -16,6 +16,11 @@ Tile::Tile(const sf::Texture &texture, sf::Vector2f center, float scale)
     sprite.setOrigin(sf::Vector2f(texture.getSize())/2.0f);
     sprite.setPosition(center);
     sprite.setScale({base_scale, base_scale});
+}
+
+// Takes effect on the next UpdateHover
+void Tile::SetBrightness(float new_brightness) {
+    brightness = new_brightness;
 }
 
 // The new texture must have the same size as the old one
@@ -42,7 +47,7 @@ void Tile::UpdateHover(float seconds, sf::Vector2f mouse) {
     const float step = seconds/HOVER_SECONDS;
     hover = std::clamp(hover + (Contains(mouse) ? step : -step), 0.0f, 1.0f);
 
-    const auto light = static_cast<std::uint8_t>(255 - (255 - HOVER_BRIGHTNESS)*hover);
+    const auto light = static_cast<std::uint8_t>((255 - (255 - HOVER_BRIGHTNESS)*hover)*brightness);
     sprite.setColor(sf::Color(light, light, light));
 }
 

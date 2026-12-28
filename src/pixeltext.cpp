@@ -60,8 +60,13 @@ sf::Vector2f PixelTextSize(const std::string &text, float scale) {
     return {(text.size()*GLYPH_ADVANCE - 1)*scale, GLYPH_HEIGHT*scale};
 }
 
+float PixelTextAdvance(float scale) {
+    return GLYPH_ADVANCE*scale;
+}
+
 void DrawPixelText(sf::RenderTarget &target, const std::string &text,
-                   sf::Vector2f position, float scale, sf::Color color) {
+                   sf::Vector2f position, float scale, sf::Color color,
+                   const std::optional<sf::FloatRect> &clip) {
     sf::VertexArray vertices(sf::PrimitiveType::Triangles);
 
     for (std::size_t i = 0; i < text.size(); i++) {
@@ -76,6 +81,9 @@ void DrawPixelText(sf::RenderTarget &target, const std::string &text,
 
                 const float left = position.x + (i*GLYPH_ADVANCE + x)*scale;
                 const float top = position.y + y*scale;
+                if (clip && !clip->contains({left + scale/2, top + scale/2}))
+                    continue;
+
                 const sf::Vector2f a(left, top);
                 const sf::Vector2f b(left + scale, top);
                 const sf::Vector2f c(left + scale, top + scale);

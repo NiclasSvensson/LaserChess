@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <cmath>
 #include <iostream>
 #include <random>
@@ -5,39 +6,57 @@
 #include "constants.h"
 
 const int STAR_COUNT = 190;
+const float SKY_FADE_SECONDS = 0.5f;
 
-Background::Background() {
+// Fades from space to the given color with ordered dithering, which gives hard
+// pixel edges instead of a smooth fade. Amount maps 0-1 coordinates to 0-1.
+template <typename Amount>
+static sf::Texture DitheredSky(sf::Color to, Amount amount) {
     const unsigned int width = WINDOW_WIDTH/PIXEL;
     const unsigned int height = WINDOW_HEIGHT/PIXEL;
-
-    // Ordered dithering gives the nebula hard pixel edges instead of a smooth fade
     const int bayer[4][4] = {{0, 8, 2, 10}, {12, 4, 14, 6}, {3, 11, 1, 9}, {15, 7, 13, 5}};
     const int levels = 4;
 
     sf::Image image({width, height}, COLOR_SPACE);
     for (unsigned int y = 0; y < height; y++) {
         for (unsigned int x = 0; x < width; x++) {
-            const float u = static_cast<float>(x)/width;
-            const float v = static_cast<float>(y)/height;
-            const float band = u - v + 0.12f*std::sin(9.0f*u) + 0.10f*std::sin(13.0f*v + 1.0f);
-            const float amount = std::exp(-band*band*7.0f);
-
+            const float value = amount(static_cast<float>(x)/width, static_cast<float>(y)/height);
             const float threshold = (bayer[y % 4][x % 4] + 0.5f)/16.0f;
-            const float t = std::floor(amount*levels + threshold)/(levels + 1);
+            const float t = std::floor(value*levels + threshold)/(levels + 1);
 
-            auto mix = [t](int from, int to) {
-                return static_cast<std::uint8_t>(from + (to - from)*t);
+            auto mix = [t](int a, int b) {
+                return static_cast<std::uint8_t>(a + (b - a)*t);
             };
             image.setPixel({x, y}, sf::Color(
-                mix(COLOR_SPACE.r, COLOR_NEBULA.r),
-                mix(COLOR_SPACE.g, COLOR_NEBULA.g),
-                mix(COLOR_SPACE.b, COLOR_NEBULA.b)
+                mix(COLOR_SPACE.r, to.r), mix(COLOR_SPACE.g, to.g), mix(COLOR_SPACE.b, to.b)
             ));
         }
     }
 
-    if (!nebula.loadFromImage(image))
+    sf::Texture texture;
+    if (!texture.loadFromImage(image))
         std::cerr << "Failed to create the background\n";
+    return texture;
+}
+
+static float NebulaAmount(float u, float v) {
+    const float band = u - v + 0.12f*std::sin(9.0f*u) + 0.10f*std::sin(13.0f*v + 1.0f);
+    return std::exp(-band*band*7.0f);
+}
+
+Background::Background() : player_light({0.0f, 0.0f}) {
+    const unsigned int width = WINDOW_WIDTH/PIXEL;
+    const unsigned int height = WINDOW_HEIGHT/PIXEL;
+
+    nebula = DitheredSky(COLOR_NEBULA, NebulaAmount);
+
+    // Red is lit from the top and blue from the bottom, like their turrets
+    player_skies[0] = DitheredSky(COLOR_SKY_RED, [](float u, float v) {
+        return std::min(1.0f, 0.35f*NebulaAmount(u, v) + (1 - v)*(1 - v));
+    });
+    player_skies[1] = DitheredSky(COLOR_SKY_BLUE, [](float u, float v) {
+        return std::min(1.0f, 0.35f*NebulaAmount(u, v) + v*v);
+    });
 
     // Fixed seed: the sky looks the same every time
     std::mt19937 gen(7);
@@ -59,10 +78,23 @@ Background::Background() {
     }
 }
 
+void Background::Update(float seconds, std::optional<int> active_player) {
+    for (int i = 0; i < 2; i++) {
+        const float step = seconds/SKY_FADE_SECONDS;
+        player_light[i] = std::clamp(player_light[i] + (active_player == i ? step : -step), 0.0f, 1.0f);
+    }
+}
+
 void Background::Draw(sf::RenderTarget &target) const {
     sf::Sprite sprite(nebula);
     sprite.setScale({static_cast<float>(PIXEL), static_cast<float>(PIXEL)});
     target.draw(sprite);
+
+    for (int i = 0; i < 2; i++) {
+        sprite.setTexture(player_skies[i]);
+        sprite.setColor(sf::Color(255, 255, 255, static_cast<std::uint8_t>(255*player_light[i])));
+        target.draw(sprite);
+    }
 
     const float time = clock.getElapsedTime().asSeconds();
     const float p = PIXEL;

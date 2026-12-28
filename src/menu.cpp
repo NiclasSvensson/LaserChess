@@ -8,29 +8,42 @@ const float BUTTON_HEIGHT = 72;
 const float BUTTON_LEFT = (WINDOW_WIDTH - BUTTON_WIDTH)/2;
 const float START_TOP = 320;
 const float SIZE_TOP = START_TOP + BUTTON_HEIGHT + 24;
+const float MINUTES_TOP = SIZE_TOP + BUTTON_HEIGHT + 24;
 
 Menu::Menu(const Resource &resource)
     : resource(resource),
       size_index(0),
+      minutes_index(0),
       start_button({{BUTTON_LEFT, START_TOP}, {BUTTON_WIDTH, BUTTON_HEIGHT}}, "START GAME"),
-      size_button({{BUTTON_LEFT, SIZE_TOP}, {BUTTON_WIDTH, BUTTON_HEIGHT}}, "")
+      size_button({{BUTTON_LEFT, SIZE_TOP}, {BUTTON_WIDTH, BUTTON_HEIGHT}}, ""),
+      minutes_button({{BUTTON_LEFT, MINUTES_TOP}, {BUTTON_WIDTH, BUTTON_HEIGHT}}, "")
 {
-    UpdateSizeLabel();
+    UpdateLabels();
 }
 
-void Menu::UpdateSizeLabel() {
+void Menu::UpdateLabels() {
     const std::string size = std::to_string(GetBoardSize());
     size_button.SetLabel("BOARD SIZE: " + size + "x" + size);
+    minutes_button.SetLabel("TIME: " + std::to_string(GetMinutes()) + " MIN EACH");
 }
 
 int Menu::GetBoardSize() const {
     return BOARD_SIZES[size_index];
 }
 
+int Menu::GetMinutes() const {
+    return PLAYER_MINUTES[minutes_index];
+}
+
 bool Menu::HandleEvent(const sf::Event &event, sf::Vector2f mouse) {
     if (size_button.Clicked(event, mouse)) {
         size_index = (size_index + 1) % BOARD_SIZES.size();
-        UpdateSizeLabel();
+        UpdateLabels();
+    }
+
+    if (minutes_button.Clicked(event, mouse)) {
+        minutes_index = (minutes_index + 1) % PLAYER_MINUTES.size();
+        UpdateLabels();
     }
 
     return start_button.Clicked(event, mouse);
@@ -50,6 +63,7 @@ void Menu::Draw(sf::RenderTarget &target, sf::Vector2f mouse) const {
 
     start_button.Draw(target, mouse);
     size_button.Draw(target, mouse);
+    minutes_button.Draw(target, mouse);
 
     // The four turrets lined up along the bottom
     const sf::Texture* turrets[] = {
@@ -62,7 +76,7 @@ void Menu::Draw(sf::RenderTarget &target, sf::Vector2f mouse) const {
     for (int i = 0; i < 4; i++) {
         sf::Sprite sprite(*turrets[i]);
         sprite.setScale({3, 3});
-        sprite.setPosition({static_cast<float>(static_cast<int>(BUTTON_LEFT + i*(turret_size + gap))), 600});
+        sprite.setPosition({static_cast<float>(static_cast<int>(BUTTON_LEFT + i*(turret_size + gap))), 660});
         target.draw(sprite);
     }
 }

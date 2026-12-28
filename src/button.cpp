@@ -1,3 +1,4 @@
+#include "box.h"
 #include "button.h"
 #include "constants.h"
 #include "pixeltext.h"
@@ -25,14 +26,6 @@ bool Button::Clicked(const sf::Event &event, sf::Vector2f mouse) {
     return false;
 }
 
-static void DrawRect(sf::RenderTarget &target, sf::Vector2f position,
-                     sf::Vector2f size, sf::Color color) {
-    sf::RectangleShape shape(size);
-    shape.setPosition(position);
-    shape.setFillColor(color);
-    target.draw(shape);
-}
-
 void Button::Draw(sf::RenderTarget &target, sf::Vector2f mouse) const {
     const bool hover = bound.contains(mouse);
     const bool down = hover && pressed;
@@ -40,15 +33,10 @@ void Button::Draw(sf::RenderTarget &target, sf::Vector2f mouse) const {
     const sf::Vector2f pos = bound.position;
     const sf::Vector2f size = bound.size;
 
-    // Outline, then a bevel that flips while the button is held down
+    // The bevel flips while the button is held down
     const sf::Color light = hover ? COLOR_CYAN : COLOR_METAL_LIGHT;
-    DrawRect(target, pos, size, COLOR_OUTLINE);
-    DrawRect(target, pos + sf::Vector2f(p, p), size - sf::Vector2f(2*p, 2*p),
-             down ? COLOR_METAL_DARK : light);
-    DrawRect(target, pos + sf::Vector2f(2*p, 2*p), size - sf::Vector2f(3*p, 3*p),
-             down ? light : COLOR_METAL_DARK);
-    DrawRect(target, pos + sf::Vector2f(2*p, 2*p), size - sf::Vector2f(4*p, 4*p),
-             hover ? COLOR_HOVER : COLOR_METAL);
+    DrawBox(target, bound, hover ? COLOR_HOVER : COLOR_METAL,
+            down ? COLOR_METAL_DARK : light, down ? light : COLOR_METAL_DARK);
 
     // Centered label with a drop shadow, snapped to whole screen pixels
     const sf::Vector2f text_size = PixelTextSize(label, p);

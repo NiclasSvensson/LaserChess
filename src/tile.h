@@ -10,8 +10,10 @@ class Tile {
         sf::FloatRect bound;
         float base_scale;
         float hover;        // 0 = not hovered, 1 = fully hovered
+        float brightness;   // 0 = black, 1 = normal
 
     protected:
+        void SetBrightness(float new_brightness);
         void SetTexture(const sf::Texture &texture);
         // Lift is how much bigger the tile is drawn, on top of the hover effect
         void Place(float degrees, float lift);

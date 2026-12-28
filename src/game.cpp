@@ -17,13 +17,15 @@ void Game::HandleEvent(const sf::Event &event, const sf::RenderTarget &target) {
         if (board->HandleEvent(event, mouse))
             board.reset();
     } else if (menu.HandleEvent(event, mouse)) {
-        board.emplace(menu.GetBoardSize(), resource);
+        board.emplace(menu.GetBoardSize(), menu.GetMinutes(), resource);
     }
 }
 
 void Game::Update(float seconds) {
     if (board)
         board->Update(seconds, mouse);
+
+    background.Update(seconds, board ? std::optional<int>(board->GetActivePlayer()) : std::nullopt);
 }
 
 void Game::Draw(sf::RenderTarget &target) const {
