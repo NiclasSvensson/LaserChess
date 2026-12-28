@@ -22,7 +22,7 @@ void Game::HandleEvent(const sf::Event &event, const sf::RenderTarget &target) {
 
 void Game::Update(float seconds) {
     if (board)
-        board->Update(seconds);
+        board->Update(seconds, mouse);
 }
 
 void Game::Draw(sf::RenderTarget &target) const {

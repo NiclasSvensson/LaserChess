@@ -1,3 +1,4 @@
+#include <algorithm>
 #include "board.h"
 #include "constants.h"
 
@@ -23,19 +24,9 @@ Board::Board(int size, const Resource &resource)
             mirrors.emplace_back(resource.Mirror(), center(row, col), scale);
     }
 
-    // The turret art points up
-    auto add_turret = [&](const sf::Texture &texture, int row, int col, float degrees) {
-        sf::Sprite turret(texture);
-        turret.setOrigin(sf::Vector2f(texture.getSize())/2.0f);
-        turret.setPosition(center(row, col));
-        turret.setScale(sf::Vector2f(scale, scale));
-        turret.setRotation(sf::degrees(degrees));
-        turrets.push_back(turret);
-    };
-
     for (int col = 0; col < size; col++) {
-        add_turret(resource.TurretRed(), -1, col, 180);
-        add_turret(resource.TurretBlue(), size, col, 0);
+        turrets.emplace_back(resource.TurretRed(), center(-1, col), scale, 180);
+        turrets.emplace_back(resource.TurretBlue(), center(size, col), scale, 0);
     }
 }
 
@@ -55,24 +46,26 @@ bool Board::HandleEvent(const sf::Event &event, sf::Vector2f mouse) {
     return back_button.Clicked(event, mouse);
 }
 
-void Board::Update(float seconds) {
+void Board::Update(float seconds, sf::Vector2f mouse) {
     for (Mirror &mirror : mirrors)
-        mirror.Update(seconds);
+        mirror.Update(seconds, mouse);
+    for (Turret &turret : turrets)
+        turret.Update(seconds, mouse);
 }
 
 void Board::Draw(sf::RenderTarget &target, sf::Vector2f mouse) const {
-    for (const sf::Sprite &turret : turrets)
-        target.draw(turret);
+    // Draw the lowest tiles first, so lifted ones end up on top
+    std::vector<const Tile*> tiles;
+    for (const Mirror &mirror : mirrors)
+        tiles.push_back(&mirror);
+    for (const Turret &turret : turrets)
+        tiles.push_back(&turret);
 
-    // Rotating mirrors are lifted, so they go on top of everything else
-    for (const Mirror &mirror : mirrors) {
-        if (!mirror.IsRotating())
-            mirror.Draw(target);
-    }
-    for (const Mirror &mirror : mirrors) {
-        if (mirror.IsRotating())
-            mirror.Draw(target);
-    }
+    std::stable_sort(tiles.begin(), tiles.end(), [](const Tile *a, const Tile *b) {
+        return a->Height() < b->Height();
+    });
+    for (const Tile *tile : tiles)
+        tile->Draw(target);
 
     back_button.Draw(target, mouse);
 }
