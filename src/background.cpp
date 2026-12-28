@@ -44,19 +44,25 @@ static float NebulaAmount(float u, float v) {
     return std::exp(-band*band*7.0f);
 }
 
-Background::Background() : player_light({0.0f, 0.0f}) {
+Background::Background() : player_light({0.0f, 0.0f, 0.0f, 0.0f}) {
     const unsigned int width = WINDOW_WIDTH/PIXEL;
     const unsigned int height = WINDOW_HEIGHT/PIXEL;
 
     nebula = DitheredSky(COLOR_NEBULA, NebulaAmount);
 
-    // Red is lit from the top and blue from the bottom, like their turrets
-    player_skies[0] = DitheredSky(COLOR_SKY_RED, [](float u, float v) {
-        return std::min(1.0f, 0.35f*NebulaAmount(u, v) + (1 - v)*(1 - v));
-    });
-    player_skies[1] = DitheredSky(COLOR_SKY_BLUE, [](float u, float v) {
-        return std::min(1.0f, 0.35f*NebulaAmount(u, v) + v*v);
-    });
+    // Each sky is lit from the side where that player has their turrets
+    auto lit_sky = [](sf::Color color, Side side) {
+        return DitheredSky(color, [side](float u, float v) {
+            const float near = side == Side::Top ? 1 - v
+                             : side == Side::Right ? u
+                             : side == Side::Bottom ? v : 1 - u;
+            return std::min(1.0f, 0.35f*NebulaAmount(u, v) + near*near);
+        });
+    };
+    player_skies = {
+        lit_sky(COLOR_SKY_RED, Side::Top), lit_sky(COLOR_SKY_GREEN, Side::Right),
+        lit_sky(COLOR_SKY_BLUE, Side::Bottom), lit_sky(COLOR_SKY_YELLOW, Side::Left)
+    };
 
     // Fixed seed: the sky looks the same every time
     std::mt19937 gen(7);
@@ -78,10 +84,10 @@ Background::Background() : player_light({0.0f, 0.0f}) {
     }
 }
 
-void Background::Update(float seconds, std::optional<int> active_player) {
-    for (int i = 0; i < 2; i++) {
+void Background::Update(float seconds, std::optional<Side> active_side) {
+    for (int i = 0; i < 4; i++) {
         const float step = seconds/SKY_FADE_SECONDS;
-        player_light[i] = std::clamp(player_light[i] + (active_player == i ? step : -step), 0.0f, 1.0f);
+        player_light[i] = std::clamp(player_light[i] + (active_side == static_cast<Side>(i) ? step : -step), 0.0f, 1.0f);
     }
 }
 
@@ -90,7 +96,7 @@ void Background::Draw(sf::RenderTarget &target) const {
     sprite.setScale({static_cast<float>(PIXEL), static_cast<float>(PIXEL)});
     target.draw(sprite);
 
-    for (int i = 0; i < 2; i++) {
+    for (int i = 0; i < 4; i++) {
         sprite.setTexture(player_skies[i]);
         sprite.setColor(sf::Color(255, 255, 255, static_cast<std::uint8_t>(255*player_light[i])));
         target.draw(sprite);

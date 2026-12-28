@@ -17,7 +17,7 @@ void Game::HandleEvent(const sf::Event &event, const sf::RenderTarget &target) {
         if (board->HandleEvent(event, mouse))
             board.reset();
     } else if (menu.HandleEvent(event, mouse)) {
-        board.emplace(menu.GetBoardSize(), menu.GetMinutes(), resource);
+        board.emplace(menu.GetBoardSize(), menu.GetMinutes(), menu.GetPlayers(), resource);
     }
 }
 
@@ -25,7 +25,7 @@ void Game::Update(float seconds) {
     if (board)
         board->Update(seconds, mouse);
 
-    background.Update(seconds, board ? std::optional<int>(board->GetActivePlayer()) : std::nullopt);
+    background.Update(seconds, board ? std::optional<Side>(board->GetActiveSide()) : std::nullopt);
 }
 
 void Game::Draw(sf::RenderTarget &target) const {

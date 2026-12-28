@@ -27,8 +27,8 @@ class Victory {
         std::string reason;
         sf::Color color;
         std::vector<sf::Vector2f> launchers;
-        float direction;        // 1 = rockets fly down, -1 = up
-        float age;              // Negative until the show begins
+        sf::Vector2f direction; // Where the rockets fly, one unit long
+        float age;
         float next_rocket;
         std::vector<Rocket> rockets;
         std::vector<Spark> sparks;
@@ -40,8 +40,7 @@ class Victory {
 
     public:
         Victory(const std::string &title, const std::string &reason, sf::Color color,
-                const std::vector<sf::Vector2f> &launchers, float direction, float delay);
-        bool HasStarted() const;
+                const std::vector<sf::Vector2f> &launchers, sf::Vector2f direction);
         void Update(float seconds);
         void Draw(sf::RenderTarget &target) const;
 };

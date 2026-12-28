@@ -17,13 +17,9 @@ const float GRAVITY = 160;
 const int BURST_SPARKS = 48;
 
 Victory::Victory(const std::string &title, const std::string &reason, sf::Color color,
-                 const std::vector<sf::Vector2f> &launchers, float direction, float delay)
+                 const std::vector<sf::Vector2f> &launchers, sf::Vector2f direction)
     : title(title), reason(reason), color(color), launchers(launchers), direction(direction),
-      age(-delay), next_rocket(0), gen(std::random_device{}()) {}
-
-bool Victory::HasStarted() const {
-    return age >= 0;
-}
+      age(0), next_rocket(0), gen(std::random_device{}()) {}
 
 float Victory::Random(float low, float high) {
     return std::uniform_real_distribution<float>(low, high)(gen);
@@ -41,8 +37,6 @@ void Victory::Burst(sf::Vector2f position) {
 
 void Victory::Update(float seconds) {
     age += seconds;
-    if (!HasStarted())
-        return;
 
     next_rocket -= seconds;
     if (next_rocket <= 0 && !launchers.empty()) {
@@ -51,7 +45,7 @@ void Victory::Update(float seconds) {
     }
 
     for (Rocket &rocket : rockets) {
-        rocket.position.y += direction*ROCKET_SPEED*seconds;
+        rocket.position += direction*(ROCKET_SPEED*seconds);
         rocket.distance -= ROCKET_SPEED*seconds;
         if (rocket.distance <= 0)
             Burst(rocket.position);
@@ -116,9 +110,6 @@ void Victory::DrawBanner(sf::RenderTarget &target) const {
 }
 
 void Victory::Draw(sf::RenderTarget &target) const {
-    if (!HasStarted())
-        return;
-
     // Everything sits on the same coarse pixel grid as the background
     auto snap = [](sf::Vector2f position) {
         return sf::Vector2f(std::floor(position.x/PIXEL)*PIXEL, std::floor(position.y/PIXEL)*PIXEL);
@@ -130,7 +121,7 @@ void Victory::Draw(sf::RenderTarget &target) const {
         DrawRect(target, head - sf::Vector2f(p, p), {2*p, 2*p}, sf::Color::White);
         for (int i = 1; i <= 6; i++) {
             const sf::Color tail(color.r, color.g, color.b, 255 - 38*i);
-            DrawRect(target, head - sf::Vector2f(p/2, p/2 + direction*i*2*p), {p, 2*p}, tail);
+            DrawRect(target, head - sf::Vector2f(p/2, p/2) - direction*(2*p*i), {p, p}, tail);
         }
     }
 

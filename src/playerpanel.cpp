@@ -1,4 +1,5 @@
 #include <cmath>
+#include <string>
 #include "box.h"
 #include "constants.h"
 #include "pixeltext.h"
@@ -36,14 +37,16 @@ void DrawPlayerPanel(sf::RenderTarget &target, sf::Vector2f position, const Play
     DrawPixelText(target, player.name, {left, position.y + PADDING}, p,
                   active ? COLOR_TEXT : Dimmed(player.color, 0.6f));
 
-    if (active && std::fmod(age, 1.0f) < 0.65f) {
-        const float width = PixelTextSize("TURN", p).x;
-        DrawPixelText(target, "TURN", {position.x + PANEL_WIDTH - PADDING - width,
-                                       position.y + PADDING}, p, player.color);
+    // A blinking "TURN" or a steady "OUT" in the top right corner
+    const std::string status = player.out ? "OUT" : "TURN";
+    if (player.out || (active && std::fmod(age, 1.0f) < 0.65f)) {
+        const float width = PixelTextSize(status, p).x;
+        DrawPixelText(target, status, {position.x + PANEL_WIDTH - PADDING - width, position.y + PADDING},
+                      p, player.out ? COLOR_METAL_LIGHT : player.color);
     }
 
-    sf::Color clock_color = active ? COLOR_TEXT : COLOR_METAL_LIGHT;
-    if (player.seconds_left <= LOW_TIME && (!active || std::fmod(age, 0.5f) < 0.25f))
+    sf::Color clock_color = active ? COLOR_TEXT : player.out ? COLOR_METAL : COLOR_METAL_LIGHT;
+    if (!player.out && player.seconds_left <= LOW_TIME && (!active || std::fmod(age, 0.5f) < 0.25f))
         clock_color = COLOR_WARNING;
     DrawPixelText(target, FormatTime(player.seconds_left), {left, position.y + 58},
                   CLOCK_SCALE, clock_color);
