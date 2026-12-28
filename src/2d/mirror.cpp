@@ -19,16 +19,6 @@ bool Mirror::IsRotating() const {
     return pending > 0;
 }
 
-// The exit is to the right in the art and turns together with the mirror
-sf::Vector2i Mirror::GetExit() const {
-    const sf::Vector2i exits[] = {{1, 0}, {0, 1}, {-1, 0}, {0, -1}};
-    return exits[turns];
-}
-
-bool Mirror::LetsThrough(sf::Vector2i direction) const {
-    return direction == GetExit() || direction == -GetExit();
-}
-
 void Mirror::Update(float seconds, sf::Vector2f mouse) {
     UpdateHover(seconds, mouse);
 

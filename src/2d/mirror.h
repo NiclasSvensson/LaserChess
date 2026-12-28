@@ -14,11 +14,6 @@ class Mirror : public Tile {
         Mirror(const sf::Texture &texture, sf::Vector2f center, float scale, int turns);
         void Rotate();
         bool IsRotating() const;
-        // The side with the arrows, as one step on the board: {1, 0} is right.
-        // A laser along the tunnel goes straight through, and a laser from
-        // either of the other two sides is sent out through the exit.
-        sf::Vector2i GetExit() const;
-        bool LetsThrough(sf::Vector2i direction) const;
         void Update(float seconds, sf::Vector2f mouse);
 };
 

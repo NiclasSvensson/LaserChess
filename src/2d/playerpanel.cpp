@@ -28,21 +28,22 @@ void DrawPlayerPanel(sf::RenderTarget &target, sf::Vector2f position, const Play
                      const std::vector<bool> &alive, bool active, float age) {
     const float left = position.x + PADDING;
     const float p = PIXEL;
+    const sf::Color color = PlayerColor(player.side);
 
     DrawBox(target, {position, {PANEL_WIDTH, PANEL_HEIGHT}},
-            active ? Dimmed(player.color, 0.35f) : COLOR_SPACE,
-            active ? player.color : COLOR_METAL,
-            active ? Dimmed(player.color, 0.6f) : COLOR_METAL_DARK);
+            active ? Dimmed(color, 0.35f) : COLOR_SPACE,
+            active ? color : COLOR_METAL,
+            active ? Dimmed(color, 0.6f) : COLOR_METAL_DARK);
 
     DrawPixelText(target, player.name, {left, position.y + PADDING}, p,
-                  active ? COLOR_TEXT : Dimmed(player.color, 0.6f));
+                  active ? COLOR_TEXT : Dimmed(color, 0.6f));
 
     // A blinking "TURN" or a steady "OUT" in the top right corner
     const std::string status = player.out ? "OUT" : "TURN";
     if (player.out || (active && std::fmod(age, 1.0f) < 0.65f)) {
         const float width = PixelTextSize(status, p).x;
         DrawPixelText(target, status, {position.x + PANEL_WIDTH - PADDING - width, position.y + PADDING},
-                      p, player.out ? COLOR_METAL_LIGHT : player.color);
+                      p, player.out ? COLOR_METAL_LIGHT : color);
     }
 
     sf::Color clock_color = active ? COLOR_TEXT : player.out ? COLOR_METAL : COLOR_METAL_LIGHT;
@@ -56,6 +57,6 @@ void DrawPlayerPanel(sf::RenderTarget &target, sf::Vector2f position, const Play
         const sf::Vector2f light(left + i*5*p, position.y + 119);
         DrawRect(target, light, {4*p, 4*p}, COLOR_OUTLINE);
         DrawRect(target, light + sf::Vector2f(p, p), {2*p, 2*p},
-                 alive[i] ? player.color : COLOR_METAL_DARK);
+                 alive[i] ? color : COLOR_METAL_DARK);
     }
 }

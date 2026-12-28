@@ -2,6 +2,7 @@
 #include "constants.h"
 #include "menu.h"
 #include "pixeltext.h"
+#include "rules.h"
 
 const float BUTTON_WIDTH = 520;
 const float BUTTON_HEIGHT = 72;

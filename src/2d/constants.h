@@ -1,8 +1,8 @@
 #ifndef CONSTANTS
 #define CONSTANTS
 
-#include <array>
 #include <SFML/Graphics.hpp>
+#include "player.h"
 
 const unsigned int WINDOW_WIDTH = 1440;
 const unsigned int WINDOW_HEIGHT = 860;
@@ -18,9 +18,6 @@ const int BOARD_AREA = 812;
 const int TILE_ART_SIZE = 32;
 const int TILE_ART_GAP = 2;
 
-const std::array<int, 4> BOARD_SIZES = {4, 6, 8, 10};
-const std::array<int, 5> PLAYER_MINUTES = {2, 4, 6, 8, 10};
-const std::array<int, 2> PLAYER_COUNTS = {2, 4};
 
 // Palette, picked from the assets
 const sf::Color COLOR_SPACE(9, 9, 28);
@@ -46,6 +43,15 @@ const sf::Color COLOR_GOLD(255, 210, 80);
 const sf::Color COLOR_PORTAL(120, 70, 220);
 const sf::Color COLOR_PORTAL_LIGHT(170, 120, 255);
 const sf::Color COLOR_PORTAL_DARK(34, 14, 70);
+
+inline sf::Color PlayerColor(Side side) {
+    switch (side) {
+        case Side::Top: return COLOR_BEAM_RED;
+        case Side::Right: return COLOR_BEAM_GREEN;
+        case Side::Bottom: return COLOR_BEAM_BLUE;
+        default: return COLOR_BEAM_YELLOW;
+    }
+}
 
 // Mouse position that is never on top of anything
 const sf::Vector2f MOUSE_NOWHERE(-1, -1);

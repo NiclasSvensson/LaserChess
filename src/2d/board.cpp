@@ -1,7 +1,5 @@
 #include <algorithm>
 #include <cmath>
-#include <set>
-#include <tuple>
 #include "board.h"
 #include "constants.h"
 
@@ -21,46 +19,30 @@ const float WAVE_INTERVAL = 3.5f;
 
 Board::Board(int size, int minutes, int player_count, const Resource &resource)
     : resource(resource),
+      rules(size, minutes, player_count),
       size(size),
       // Room for the mirrors plus one row of turrets on each side. The scale is
       // a whole number, which keeps every sprite pixel equally big.
       scale(BOARD_AREA/((size + 2)*PITCH - TILE_ART_GAP)),
-      active_player(0),
       acting(false),
       break_delay(0),
       age(0),
       back_button({{12, WINDOW_HEIGHT - 84}, {208, 64}}, "GO BACK")
 {
-    // The turn goes clockwise around the board
-    const float seconds = 60.0f*minutes;
-    players.push_back({"RED", COLOR_BEAM_RED, Side::Top, seconds});
-    if (player_count == 4)
-        players.push_back({"GREEN", COLOR_BEAM_GREEN, Side::Right, seconds});
-    players.push_back({"BLUE", COLOR_BEAM_BLUE, Side::Bottom, seconds});
-    if (player_count == 4)
-        players.push_back({"YELLOW", COLOR_BEAM_YELLOW, Side::Left, seconds});
-
-    // The board has to look the same from every player's side to be fair, since
-    // the mirrors only turn clockwise. With two players the exits point right in
-    // the top half and left in the bottom half. With four players each quarter
-    // points to the next one, clockwise.
     for (int row = 0; row < size; row++) {
         for (int col = 0; col < size; col++) {
-            const bool top = row < size/2;
-            const bool left = col < size/2;
-            int turns = top ? 0 : 2;
-            if (player_count == 4 && top != left)
-                turns++;
-            mirrors.emplace_back(resource.Mirror(), Center(row, col), scale, turns);
+            const Cell cell{col, row};
+            mirrors.emplace_back(resource.Mirror(), Center(cell), scale, rules.GetTurns(cell));
         }
     }
 
-    for (const Player &player : players) {
+    for (int i = 0; i < rules.GetTurretCount(); i++) {
+        const Side side = rules.GetPlayers()[rules.GetOwner(i)].side;
         const sf::Texture* texture = nullptr;
         const sf::Texture* broken = nullptr;
         float degrees = 0;      // The turret art points up
 
-        switch (player.side) {
+        switch (side) {
             case Side::Top:
                 texture = &resource.TurretRed();
                 broken = &resource.TurretRedBroken();
@@ -83,10 +65,7 @@ Board::Board(int size, int minutes, int player_count, const Resource &resource)
                 break;
         }
 
-        for (int i = 0; i < size; i++) {
-            const sf::Vector2i cell = TurretCell(player.side, i);
-            turrets.emplace_back(*texture, *broken, player.color, Center(cell.y, cell.x), scale, degrees);
-        }
+        turrets.emplace_back(*texture, *broken, PlayerColor(side), TurretCenter(i), scale, degrees);
     }
 }
 
@@ -95,97 +74,42 @@ int Board::GetSize() const {
 }
 
 Side Board::GetActiveSide() const {
-    return players[active_player].side;
+    return rules.GetPlayers()[rules.GetActivePlayer()].side;
 }
 
-sf::Vector2f Board::Center(int row, int col) const {
+sf::Vector2f Board::Center(Cell cell) const {
     return {
-        WINDOW_WIDTH/2.0f + (col - (size - 1)/2.0f)*PITCH*scale,
-        WINDOW_HEIGHT/2.0f + (row - (size - 1)/2.0f)*PITCH*scale
+        WINDOW_WIDTH/2.0f + (cell.col - (size - 1)/2.0f)*PITCH*scale,
+        WINDOW_HEIGHT/2.0f + (cell.row - (size - 1)/2.0f)*PITCH*scale
     };
 }
 
-sf::Vector2i Board::TurretCell(Side side, int number) const {
-    switch (side) {
-        case Side::Top: return {number, -1};
-        case Side::Right: return {size, number};
-        case Side::Bottom: return {number, size};
-        default: return {-1, number};
-    }
-}
-
-std::optional<int> Board::FindTurret(int row, int col) const {
-    for (int i = 0; i < static_cast<int>(turrets.size()); i++) {
-        if (TurretCell(players[Owner(i)].side, i % size) == sf::Vector2i(col, row))
-            return i;
-    }
-    return std::nullopt;
-}
-
-int Board::Owner(int turret) const {
-    return turret/size;
-}
-
 sf::Vector2f Board::TurretCenter(int index) const {
-    const sf::Vector2i cell = TurretCell(players[Owner(index)].side, index % size);
-    return Center(cell.y, cell.x);
-}
-
-int Board::CountTurrets(int player) const {
-    int count = 0;
-    for (int i = player*size; i < (player + 1)*size; i++)
-        count += turrets[i].IsBroken() ? 0 : 1;
-    return count;
+    return Center(rules.GetTurretCell(index));
 }
 
 void Board::BreakTurret(int index) {
+    rules.Break(index);
     turrets[index].Break();
     explosions.emplace_back(resource.Explosion(), TurretCenter(index), scale);
 }
 
-void Board::NextPlayer() {
-    do {
-        active_player = (active_player + 1) % static_cast<int>(players.size());
-    } while (players[active_player].out);
-}
-
 void Board::EndTurn() {
     acting = false;
-
-    // A player can also lose by shooting their own last turret
-    int loser = -1;
-    int left = 0;
-    for (int i = 0; i < static_cast<int>(players.size()); i++) {
-        if (!players[i].out && CountTurrets(i) == 0) {
-            players[i].out = true;
-            loser = i;
-        }
-        left += players[i].out ? 0 : 1;
-    }
-
-    NextPlayer();
-    if (left > 1)
+    rules.EndTurn();
+    if (!rules.IsOver())
         return;
 
-    // Only one player left, and that is who NextPlayer found
-    if (players.size() > 2)
-        Win(active_player, "LAST PLAYER STANDING");
-    else if (players[loser].seconds_left <= 0)
-        Win(active_player, players[loser].name + " RAN OUT OF TIME");
-    else
-        Win(active_player, "ALL " + players[loser].name + " TURRETS DESTROYED");
-}
-
-void Board::Win(int winner, const std::string &reason) {
-    const sf::Vector2i inward = Inward(players[winner].side);
+    const Player &winner = rules.GetPlayers()[rules.GetActivePlayer()];
+    const Cell inward = Inward(winner.side);
 
     std::vector<sf::Vector2f> launchers;
-    for (int i = winner*size; i < (winner + 1)*size; i++) {
-        if (!turrets[i].IsBroken())
+    for (int i = 0; i < rules.GetTurretCount(); i++) {
+        if (rules.GetOwner(i) == rules.GetActivePlayer() && !rules.IsBroken(i))
             launchers.push_back(TurretCenter(i));
     }
-    victory.emplace(players[winner].name + " WINS!", reason, players[winner].color,
-                    launchers, sf::Vector2f(inward));
+    victory.emplace(winner.name + " WINS!", rules.GetWinReason(), PlayerColor(winner.side),
+                    launchers, sf::Vector2f(inward.col, inward.row));
 
     // The mirrors spin in a wave that starts at the winner's side
     const float middle = (size - 1)/2.0f;
@@ -194,8 +118,8 @@ void Board::Win(int winner, const std::string &reason) {
         for (int col = 0; col < size; col++) {
             const float x = col - middle;
             const float y = row - middle;
-            const float away = middle + x*inward.x + y*inward.y;
-            const float from_middle = std::abs(x*inward.y + y*inward.x);
+            const float away = middle + x*inward.col + y*inward.row;
+            const float from_middle = std::abs(x*inward.row + y*inward.col);
             spin_delays.push_back((away + 0.5f*from_middle)*WAVE_SECONDS);
         }
     }
@@ -214,77 +138,59 @@ void Board::UpdateVictory(float seconds) {
     }
 }
 
-// Works out the whole path of the laser and what it hits
+// Turns the way of the laser into lines to draw
 void Board::Fire(int index) {
-    const Side side = players[Owner(index)].side;
-    const sf::Vector2i start = TurretCell(side, index % size);
-    int row = start.y;
-    int col = start.x;
-    sf::Vector2i dir = Inward(side);
+    const Shot shot = rules.Shoot(index);
 
-    // A point some sprite pixels from the center of the current tile
-    auto point = [&](sf::Vector2i direction, float distance) {
-        return Center(row, col) + sf::Vector2f(direction)*(distance*scale);
+    // A point some sprite pixels from the center of a tile
+    auto point = [&](Cell cell, Cell dir, float distance) {
+        return Center(cell) + sf::Vector2f(dir.col, dir.row)*(distance*scale);
     };
 
-    const sf::Vector2f shooter_center = Center(row, col);
-    const sf::Vector2f muzzle = point(dir, TILE_EDGE);
-    std::set<std::tuple<int, int, int, int>> visited;
+    const Cell start = rules.GetTurretCell(index);
+    const Cell first = Inward(rules.GetPlayers()[rules.GetOwner(index)].side);
+    const sf::Vector2f muzzle = point(start, first, TILE_EDGE);
 
-    target.reset();
+    target = shot.target;
     laser.emplace(turrets[index].GetBeamColor(), scale);
-    laser->AddSegment(muzzle, point(dir, CELL_EDGE));
+    laser->AddSegment(muzzle, point(start, first, CELL_EDGE));
 
-    while (true) {
-        row += dir.y;
-        col += dir.x;
+    for (const ShotStep &step : shot.steps) {
+        const Cell cell = step.cell;
+        const sf::Vector2f entry = point(cell, step.in, -CELL_EDGE);
 
-        const bool outside = row < 0 || row >= size || col < 0 || col >= size;
-        const std::optional<int> hit = outside ? FindTurret(row, col) : std::nullopt;
-
-        // No turret there: out through one side and in through the other
-        if (outside && !hit) {
-            const sf::Vector2f exit = point(dir, -CELL_EDGE);
-            col = (col + size) % size;
-            const sf::Vector2f entry = point(dir, -CELL_EDGE);
-            const sf::Vector2f depth = sf::Vector2f(dir)*((PORTAL_OFFSET - CELL_EDGE)*scale);
-
-            laser->AddSegment(exit, exit + depth);
-            laser->AddPortalPair(exit + depth, entry - depth);
-            laser->AddSegment(entry - depth, entry);
-        }
-
-        if (hit) {
-            if (turrets[*hit].IsBroken()) {
-                // Bounce on the mirror behind it, all the way back to the shooter
-                laser->AddSegment(point(dir, -CELL_EDGE), point(dir, BACK_MIRROR));
-                laser->Retrace();
-                laser->AddSegment(muzzle, shooter_center);
-                target = index;
-            } else {
-                laser->AddSegment(point(dir, -CELL_EDGE), Center(row, col));
-                target = hit;
+        switch (step.kind) {
+            case ShotStep::Kind::Through: {
+                const bool towards_exit = step.in == rules.GetExit(cell);
+                const float hide = towards_exit ? -MIRROR_COVER : -1;
+                const float show = towards_exit ? 1 : MIRROR_COVER;
+                laser->AddSegment(entry, point(cell, step.in, hide));
+                laser->AddSegment(point(cell, step.in, hide), point(cell, step.in, show), false);
+                laser->AddSegment(point(cell, step.in, show), point(cell, step.in, CELL_EDGE));
+                break;
             }
-            return;
-        }
-
-        // Same tile and direction as before: the laser is stuck in a loop and
-        // would go on forever, so let it burn out without hitting anything
-        if (!visited.insert({row, col, dir.x, dir.y}).second)
-            return;
-
-        const Mirror &mirror = mirrors[row*size + col];
-        if (mirror.LetsThrough(dir)) {
-            const bool towards_exit = dir == mirror.GetExit();
-            const float hide = towards_exit ? -MIRROR_COVER : -1;
-            const float show = towards_exit ? 1 : MIRROR_COVER;
-            laser->AddSegment(point(dir, -CELL_EDGE), point(dir, hide));
-            laser->AddSegment(point(dir, hide), point(dir, show), false);
-            laser->AddSegment(point(dir, show), point(dir, CELL_EDGE));
-        } else {
-            laser->AddSegment(point(dir, -CELL_EDGE), Center(row, col));
-            dir = mirror.GetExit();
-            laser->AddSegment(Center(row, col), point(dir, CELL_EDGE));
+            case ShotStep::Kind::Turn:
+                laser->AddSegment(entry, Center(cell));
+                laser->AddSegment(Center(cell), point(cell, step.out, CELL_EDGE));
+                break;
+            case ShotStep::Kind::Portal: {
+                // In again next to the tile on the opposite side
+                const Cell opposite{(cell.col + size) % size, (cell.row + size) % size};
+                const sf::Vector2f back = point(opposite, step.in, -CELL_EDGE);
+                const sf::Vector2f depth = point(cell, step.in, PORTAL_OFFSET - CELL_EDGE) - Center(cell);
+                laser->AddSegment(entry, entry + depth);
+                laser->AddPortalPair(entry + depth, back - depth);
+                laser->AddSegment(back - depth, back);
+                break;
+            }
+            case ShotStep::Kind::Hit:
+                laser->AddSegment(entry, Center(cell));
+                break;
+            case ShotStep::Kind::Bounce:
+                laser->AddSegment(entry, point(cell, step.in, BACK_MIRROR));
+                laser->Retrace();
+                laser->AddSegment(muzzle, Center(start));
+                break;
         }
     }
 }
@@ -293,15 +199,17 @@ bool Board::HandleEvent(const sf::Event &event, sf::Vector2f mouse) {
     // One move per turn, and none after the game is over
     if (const auto* press = event.getIf<sf::Event::MouseButtonPressed>();
         press && press->button == sf::Mouse::Button::Left && !acting && !victory) {
-        for (Mirror &mirror : mirrors) {
-            if (mirror.Contains(mouse)) {
-                mirror.Rotate();
+        for (int i = 0; i < size*size; i++) {
+            if (mirrors[i].Contains(mouse)) {
+                rules.Rotate({i % size, i/size});
+                mirrors[i].Rotate();
                 acting = true;
             }
         }
 
-        for (int i = active_player*size; i < (active_player + 1)*size; i++) {
-            if (turrets[i].Contains(mouse) && !turrets[i].IsBroken()) {
+        for (int i = 0; i < rules.GetTurretCount(); i++) {
+            if (rules.GetOwner(i) == rules.GetActivePlayer() && !rules.IsBroken(i)
+                && turrets[i].Contains(mouse)) {
                 Fire(i);
                 acting = true;
             }
@@ -315,17 +223,14 @@ void Board::Update(float seconds, sf::Vector2f mouse) {
     age += seconds;
 
     // The clock stands still while a move is being animated
-    if (!acting && !victory) {
-        float &seconds_left = players[active_player].seconds_left;
-        seconds_left = std::max(0.0f, seconds_left - seconds);
-        acting = seconds_left <= 0;
-    }
+    if (!acting && !victory)
+        acting = !rules.RunClock(seconds);
 
     // Out of time: the player's remaining turrets blow up one by one
-    if (acting && players[active_player].seconds_left <= 0) {
+    if (acting && rules.IsOutOfTime()) {
         break_delay -= seconds;
-        for (int i = active_player*size; i < (active_player + 1)*size && break_delay <= 0; i++) {
-            if (!turrets[i].IsBroken()) {
+        for (int i = 0; i < rules.GetTurretCount() && break_delay <= 0; i++) {
+            if (rules.GetOwner(i) == rules.GetActivePlayer() && !rules.IsBroken(i)) {
                 BreakTurret(i);
                 break_delay = CHAIN_SECONDS;
             }
@@ -336,7 +241,7 @@ void Board::Update(float seconds, sf::Vector2f mouse) {
     for (Mirror &mirror : mirrors)
         mirror.Update(seconds, tile_mouse);
     for (int i = 0; i < static_cast<int>(turrets.size()); i++)
-        turrets[i].Update(seconds, tile_mouse, Owner(i) == active_player);
+        turrets[i].Update(seconds, tile_mouse, rules.GetOwner(i) == rules.GetActivePlayer());
 
     for (Explosion &explosion : explosions)
         explosion.Update(seconds);
@@ -391,7 +296,8 @@ void Board::DrawBackMirrors(sf::RenderTarget &target) const {
     const float cap = 2;
 
     for (int i = 0; i < static_cast<int>(turrets.size()); i++) {
-        const sf::Vector2f outward = -sf::Vector2f(Inward(players[Owner(i)].side));
+        const Cell inward = Inward(rules.GetPlayers()[rules.GetOwner(i)].side);
+        const sf::Vector2f outward(-inward.col, -inward.row);
         const sf::Vector2f along(std::abs(outward.y), std::abs(outward.x));
 
         // Position and size in sprite pixels: along the mirror, and out from the turret
@@ -434,10 +340,11 @@ void Board::Draw(sf::RenderTarget &target, sf::Vector2f mouse) const {
         explosion.Draw(target);
 
     // The panels sit next to each player's turrets
+    const std::vector<Player> &players = rules.GetPlayers();
     for (int player = 0; player < static_cast<int>(players.size()); player++) {
         std::vector<bool> alive;
         for (int i = player*size; i < (player + 1)*size; i++)
-            alive.push_back(!turrets[i].IsBroken());
+            alive.push_back(!rules.IsBroken(i));
 
         const Side side = players[player].side;
         const float left = side == Side::Left ? 12 : WINDOW_WIDTH - PANEL_WIDTH - 12;
@@ -445,7 +352,7 @@ void Board::Draw(sf::RenderTarget &target, sf::Vector2f mouse) const {
                         : side == Side::Bottom ? WINDOW_HEIGHT - PANEL_HEIGHT - 24
                         : (WINDOW_HEIGHT - PANEL_HEIGHT)/2;
         DrawPlayerPanel(target, {left, top}, players[player], alive,
-                        player == active_player && !victory, age);
+                        player == rules.GetActivePlayer() && !victory, age);
     }
 
     if (victory)
