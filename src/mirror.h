@@ -10,12 +10,15 @@ class Mirror : public Tile {
         float progress;     // 0-1 through the current quarter turn
 
     public:
-        Mirror(const sf::Texture &texture, sf::Vector2f center, float scale);
+        // Starts after the given number of quarter turns clockwise (0-3)
+        Mirror(const sf::Texture &texture, sf::Vector2f center, float scale, int turns);
         void Rotate();
         bool IsRotating() const;
-        // Directions are one step on the board, for example {0, 1} is down
+        // The side with the arrows, as one step on the board: {1, 0} is right.
+        // A laser along the tunnel goes straight through, and a laser from
+        // either of the other two sides is sent out through the exit.
+        sf::Vector2i GetExit() const;
         bool LetsThrough(sf::Vector2i direction) const;
-        sf::Vector2i Bounce(sf::Vector2i direction) const;
         void Update(float seconds, sf::Vector2f mouse);
 };
 

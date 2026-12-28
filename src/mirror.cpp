@@ -5,8 +5,11 @@ const float TURN_SECONDS = 0.3f;
 const float LIFT = 0.25f;       // How much bigger the mirror is at the top of the lift
 const float PI = 3.14159265f;
 
-Mirror::Mirror(const sf::Texture &texture, sf::Vector2f center, float scale)
-    : Tile(texture, center, scale), turns(0), pending(0), progress(0.0f) {}
+Mirror::Mirror(const sf::Texture &texture, sf::Vector2f center, float scale, int turns)
+    : Tile(texture, center, scale), turns(turns), pending(0), progress(0.0f)
+{
+    Place(90.0f*turns, 0.0f);
+}
 
 void Mirror::Rotate() {
     pending++;
@@ -16,17 +19,14 @@ bool Mirror::IsRotating() const {
     return pending > 0;
 }
 
-// The tunnel is horizontal in the art and turns together with the mirror
-bool Mirror::LetsThrough(sf::Vector2i direction) const {
-    const bool tunnel_horizontal = turns % 2 == 0;
-    return tunnel_horizontal == (direction.x != 0);
+// The exit is to the right in the art and turns together with the mirror
+sf::Vector2i Mirror::GetExit() const {
+    const sf::Vector2i exits[] = {{1, 0}, {0, 1}, {-1, 0}, {0, -1}};
+    return exits[turns];
 }
 
-// The mirror leans like / in the art, and like a backslash after one turn
-sf::Vector2i Mirror::Bounce(sf::Vector2i direction) const {
-    if (turns % 2 == 0)
-        return {-direction.y, -direction.x};
-    return {direction.y, direction.x};
+bool Mirror::LetsThrough(sf::Vector2i direction) const {
+    return direction == GetExit() || direction == -GetExit();
 }
 
 void Mirror::Update(float seconds, sf::Vector2f mouse) {

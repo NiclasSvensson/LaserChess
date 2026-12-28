@@ -10,7 +10,8 @@ const int PITCH = TILE_ART_SIZE + TILE_ART_GAP;
 // Distances from the center of a tile, in sprite pixels
 const float TILE_EDGE = TILE_ART_SIZE/2.0f;
 const float CELL_EDGE = PITCH/2.0f;         // Halfway to the next tile
-const float MIRROR_COVER = 6;               // Tunnel hidden behind the mirror
+const float MIRROR_COVER = 8;               // Tunnel hidden behind the mirror, which
+                                            // is on the side away from the exit
 const float PORTAL_OFFSET = CELL_EDGE + 7;
 const float BACK_MIRROR = TILE_EDGE + 1;    // Front of the mirror behind a turret
 
@@ -34,9 +35,13 @@ Board::Board(int size, int minutes, const Resource &resource)
       age(0),
       back_button({{12, WINDOW_HEIGHT - 84}, {208, 64}}, "GO BACK")
 {
+    // The top half starts with exits to the right and the bottom half to the
+    // left. Both players then see the same board from their own side, which is
+    // needed for a fair game since the mirrors only turn clockwise.
     for (int row = 0; row < size; row++) {
+        const int turns = row < size/2 ? 0 : 2;
         for (int col = 0; col < size; col++)
-            mirrors.emplace_back(resource.Mirror(), Center(row, col), scale);
+            mirrors.emplace_back(resource.Mirror(), Center(row, col), scale, turns);
     }
 
     for (int col = 0; col < size; col++) {
@@ -201,12 +206,15 @@ void Board::Fire(int index) {
 
         const Mirror &mirror = mirrors[row*size + col];
         if (mirror.LetsThrough(dir)) {
-            laser->AddSegment(point(dir, -CELL_EDGE), point(dir, -MIRROR_COVER));
-            laser->AddSegment(point(dir, -MIRROR_COVER), point(dir, MIRROR_COVER), false);
-            laser->AddSegment(point(dir, MIRROR_COVER), point(dir, CELL_EDGE));
+            const bool towards_exit = dir == mirror.GetExit();
+            const float hide = towards_exit ? -MIRROR_COVER : -1;
+            const float show = towards_exit ? 1 : MIRROR_COVER;
+            laser->AddSegment(point(dir, -CELL_EDGE), point(dir, hide));
+            laser->AddSegment(point(dir, hide), point(dir, show), false);
+            laser->AddSegment(point(dir, show), point(dir, CELL_EDGE));
         } else {
             laser->AddSegment(point(dir, -CELL_EDGE), Center(row, col));
-            dir = mirror.Bounce(dir);
+            dir = mirror.GetExit();
             laser->AddSegment(Center(row, col), point(dir, CELL_EDGE));
         }
     }

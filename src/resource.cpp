@@ -8,7 +8,7 @@ static void Load(sf::Texture &texture, const std::string &name) {
 }
 
 Resource::Resource() {
-    Load(texture_mirror, "laser_mirror_256.png");
+    Load(texture_mirror, "laser_mirror_split.png");
     Load(texture_turret_red, "laser_turret_red.png");
     Load(texture_turret_blue, "laser_turret_blue.png");
     Load(texture_turret_red_broken, "laser_turret_red_broken.png");
