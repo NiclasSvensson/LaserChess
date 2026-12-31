@@ -8,7 +8,7 @@
 #include "player.h"
 
 // Choices in the menu
-const std::array<int, 4> BOARD_SIZES = {4, 6, 8, 10};
+const std::array<int, 2> BOARD_SIZES = {4, 6};
 const std::array<int, 5> PLAYER_MINUTES = {2, 4, 6, 8, 10};
 const std::array<int, 2> PLAYER_COUNTS = {2, 4};
 

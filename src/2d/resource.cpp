@@ -3,7 +3,7 @@
 
 // ASSET_DIR is set by CMakeLists.txt, so the game runs from any folder
 static void Load(sf::Texture &texture, const std::string &name) {
-    if (!texture.loadFromFile(std::string(ASSET_DIR) + "/" + name))
+    if (!texture.loadFromFile(std::string(ASSET_DIR) + "/sprites/" + name))
         std::cerr << "Failed to load " << name << "\n";
 }
 

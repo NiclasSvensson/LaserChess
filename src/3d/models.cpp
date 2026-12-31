@@ -99,7 +99,7 @@ Models::Models() {
 
     // The file has five meshes each for the barrel, the head, the turning
     // yoke and the base, in that order
-    const Model turret = LoadModel((std::string(ASSET_DIR) + "/laser_turret.glb").c_str());
+    const Model turret = LoadModel((std::string(ASSET_DIR) + "/models/laser_turret.glb").c_str());
     if (turret.meshCount == 20) {
         turret_barrel = JoinByMaterial(turret, 0, 5);
         turret_head = JoinByMaterial(turret, 5, 5);

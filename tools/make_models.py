@@ -3,7 +3,7 @@
 
     python3 tools/make_models.py
 
-The turret (assets/laser_turret.glb) is a separate model. The materials below
+The turret (assets/models/laser_turret.glb) is a separate model. The materials below
 start with the same five as the turret, in the same order, since the game looks
 them up by number.
 

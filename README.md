@@ -74,7 +74,8 @@ In the 3D version, drag with the right mouse button to turn the camera and scrol
 | `src/core` | The rules, shared by both versions |
 | `src/2d` | The 2D version |
 | `src/3d` | The 3D version |
-| `assets` | Images and 3D models |
+| `assets/sprites` | Images for the 2D version |
+| `assets/models` | 3D models for the 3D version |
 | `tools` | Script that generates the 3D models of the board: `python3 tools/make_models.py` |
 
 # Credits
