@@ -63,7 +63,7 @@ A laser goes straight through a mirror tile along the line of the arrows. From t
 - With 2 players, a laser that leaves the board at the side comes back in through a portal on the opposite side. With 4 players, there are turrets there instead.
 - You are out when all your turrets are broken or your time runs out. The last player left wins.
 
-Board size, time and number of players are set in the menu.
+Board size, time and number of players are set in the menu. There you can also let the computer play everybody except red: easy, medium or hard. If it says "not trained", the network for that number of players is missing from `assets/ai`.
 
 In the 3D version, drag with the right mouse button to turn the camera and scroll to zoom.
 
@@ -72,10 +72,13 @@ In the 3D version, drag with the right mouse button to turn the camera and scrol
 | Folder | Contents |
 |---|---|
 | `src/core` | The rules, shared by both versions |
+| `src/ai` | The computer player, shared by both versions |
 | `src/2d` | The 2D version |
 | `src/3d` | The 3D version |
 | `assets/sprites` | Images for the 2D version |
 | `assets/models` | 3D models for the 3D version |
+| `assets/ai` | Trained networks for the computer player |
+| `training` | Trains the computer player, see [training/README.md](training/README.md) |
 | `tools` | Script that generates the 3D models of the board: `python3 tools/make_models.py` |
 
 # Credits

@@ -7,7 +7,7 @@
 const float BUTTON_LEFT = 110;
 const float BUTTON_WIDTH = 460;
 const float BUTTON_HEIGHT = 68;
-const float BUTTON_TOP = 350;
+const float BUTTON_TOP = 330;
 const float BUTTON_STEP = BUTTON_HEIGHT + 20;
 const float SHOW_SECONDS = 4;       // How long each player's turret is on display
 
@@ -18,8 +18,11 @@ static Rectangle ButtonPlace(int number) {
 Menu::Menu(const Models &models)
     : models(models), size_index(0), minutes_index(0), players_index(0), age(0),
       start_button(ButtonPlace(0), "START GAME"), size_button(ButtonPlace(1), ""),
-      minutes_button(ButtonPlace(2), ""), players_button(ButtonPlace(3), "")
+      minutes_button(ButtonPlace(2), ""), players_button(ButtonPlace(3), ""),
+      computer_button(ButtonPlace(4), ""), difficulty(Difficulty::Off)
 {
+    for (const int players : PLAYER_COUNTS)
+        networks[players] = LoadNetwork(ASSET_DIR, players);
     UpdateLabels();
 }
 
@@ -27,11 +30,20 @@ void Menu::UpdateLabels() {
     size_button.SetLabel(TextFormat("BOARD SIZE: %dx%d", GetBoardSize(), GetBoardSize()));
     minutes_button.SetLabel(TextFormat("TIME: %d MIN EACH", GetMinutes()));
     players_button.SetLabel(TextFormat("PLAYERS: %d", GetPlayers()));
+    computer_button.SetLabel("COMPUTER: " + (GetNetwork() ? DifficultyName(difficulty) : "NOT TRAINED"));
 }
 
 int Menu::GetBoardSize() const { return BOARD_SIZES[size_index]; }
 int Menu::GetMinutes() const { return PLAYER_MINUTES[minutes_index]; }
 int Menu::GetPlayers() const { return PLAYER_COUNTS[players_index]; }
+
+Difficulty Menu::GetDifficulty() const {
+    return GetNetwork() ? difficulty : Difficulty::Off;
+}
+
+std::shared_ptr<const Network> Menu::GetNetwork() const {
+    return networks.at(GetPlayers());
+}
 
 bool Menu::Update(float seconds) {
     age += seconds;
@@ -41,6 +53,8 @@ bool Menu::Update(float seconds) {
         minutes_index = (minutes_index + 1) % PLAYER_MINUTES.size();
     if (players_button.Clicked())
         players_index = (players_index + 1) % PLAYER_COUNTS.size();
+    if (computer_button.Clicked())
+        difficulty = static_cast<Difficulty>((static_cast<int>(difficulty) + 1) % 4);
     UpdateLabels();
     return start_button.Clicked();
 }
@@ -86,10 +100,10 @@ void Menu::Draw(Renderer &renderer) const {
 }
 
 void Menu::DrawInterface() const {
-    const float top = 150;
+    const float top = 130;
     Write("LASER", BUTTON_LEFT, top, 90, COLOR_LIGHT);
     Write("CHESS", BUTTON_LEFT, top + 82, 90, COLOR_CYAN);
 
-    for (const Button* button : {&start_button, &size_button, &minutes_button, &players_button})
+    for (const Button* button : {&start_button, &size_button, &minutes_button, &players_button, &computer_button})
         button->Draw();
 }

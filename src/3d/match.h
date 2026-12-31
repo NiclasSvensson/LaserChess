@@ -4,6 +4,7 @@
 #include <optional>
 #include <vector>
 #include "beam.h"
+#include "computerplayer.h"
 #include "models.h"
 #include "orbitcamera.h"
 #include "particles.h"
@@ -45,6 +46,7 @@ class Match {
 
         const Models &models;
         Rules rules;
+        std::optional<ComputerPlayer> computer;     // Empty when people play each other
         int size;
         std::vector<MirrorState> mirrors;
         std::vector<TurretState> turrets;
@@ -72,6 +74,8 @@ class Match {
         bool IsActive(int turret) const;
         Pointed FindPointed() const;
         void Fire(int turret);
+        void Play(const Pointed &move);
+        bool IsComputerTurn() const;
         void BreakTurret(int turret);
         void EndTurn();
         void FaceActivePlayer(bool jump);
@@ -81,7 +85,8 @@ class Match {
         void UpdateVictory(float seconds);
 
     public:
-        Match(int size, int minutes, int player_count, const Models &models);
+        Match(int size, int minutes, int player_count, const Models &models,
+              Difficulty difficulty, std::shared_ptr<const Network> network);
         // Returns false when the player wants to go back to the menu
         bool Update(float seconds);
         void Draw(Renderer &renderer) const;

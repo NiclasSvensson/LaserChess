@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Laser Chess training</title>
+<style>
+:root {
+  color-scheme: light dark;
+  --page: light-dark(#f5f5f4, #111111);
+  --surface: light-dark(#ffffff, #191919);
+  --text: light-dark(#191919, #efefef);
+  --muted: light-dark(#666666, #9c9c9c);
+  --line: light-dark(#e6e6e6, #2e2e2e);
+  --small: light-dark(#257de0, #338ced);
+  --large: light-dark(#f47230, #e76624);
+  --both: light-dark(#00b894, #00a888);
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--page); color: var(--text); font: 14px/1.45 system-ui, sans-serif; }
+main { max-width: 1240px; margin: 0 auto; padding: 24px 20px 48px; display: grid; gap: 16px; }
+header { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; }
+h1 { font-size: 20px; margin: 0; }
+h2 { font-size: 14px; margin: 0; }
+p { margin: 0; color: var(--muted); }
+select, button { font: inherit; color: inherit; background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 5px 10px; }
+button { cursor: pointer; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 16px; min-width: 0; }
+#status { display: grid; gap: 8px; }
+#status div:first-child { display: flex; justify-content: space-between; gap: 12px; }
+progress { width: 100%; height: 6px; appearance: none; border: 0; border-radius: 3px; background: var(--line); overflow: hidden; }
+progress::-webkit-progress-bar { background: var(--line); }
+progress::-webkit-progress-value { background: var(--both); }
+progress::-moz-progress-bar { background: var(--both); }
+#tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 16px; }
+#tiles strong { display: block; font-size: 26px; font-weight: 600; line-height: 1.25; }
+#columns { display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap: 16px; align-items: start; }
+#charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
+@media (max-width: 960px) { #columns { grid-template-columns: minmax(0, 1fr); } }
+.legend { display: flex; gap: 14px; color: var(--muted); height: 21px; margin-top: 4px; }
+.key { display: inline-block; width: 14px; height: 2px; vertical-align: middle; margin-right: 6px; }
+.chart svg { display: block; width: 100%; height: 190px; outline-offset: 4px; }
+svg text { fill: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+#tooltip { position: fixed; pointer-events: none; background: var(--surface); border: 1px solid var(--line); border-radius: 6px;
+           padding: 8px 10px; box-shadow: 0 4px 14px #0003; font-size: 12px; white-space: nowrap; }
+#tooltip span { color: var(--muted); }
+#replay { display: grid; gap: 10px; }
+#replay svg { width: 100%; background: #09091c; border-radius: 8px; }
+#controls { display: flex; gap: 8px; align-items: center; }
+#controls input { flex: 1; min-width: 0; accent-color: var(--both); }
+details { overflow-x: auto; }
+summary { cursor: pointer; font-weight: 600; }
+table { border-collapse: collapse; margin-top: 12px; width: 100%; font-variant-numeric: tabular-nums; }
+th, td { text-align: right; padding: 4px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+th { color: var(--muted); font-weight: 500; }
+[hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Laser Chess training</h1>
+    <select id="run" aria-label="Training run"></select>
+    <select id="range" aria-label="Rounds to show">
+      <option value="0">All rounds</option><option value="100">Last 100 rounds</option><option value="25">Last 25 rounds</option>
+    </select>
+  </header>
+  <p id="empty" class="card" hidden>No training yet. Start it with <code>venv/bin/python train.py</code> in the training folder.</p>
+  <section id="status" class="card" hidden>
+    <div><strong id="phase"></strong><span id="detail"></span></div>
+    <progress id="progress" max="1"></progress>
+  </section>
+  <section id="tiles" hidden></section>
+  <section id="columns" hidden>
+    <div id="charts"></div>
+    <div id="replay" class="card">
+      <h2 id="replay-title">Latest game</h2>
+      <svg id="board" role="img" aria-label="Board"></svg>
+      <div id="controls">
+        <button id="play">Pause</button>
+        <input id="step" type="range" min="0" value="0" aria-label="Move">
+      </div>
+      <p id="move"></p>
+    </div>
+  </section>
+  <details class="card" id="numbers" hidden><summary>All numbers</summary><table id="table"></table></details>
+</main>
+<div id="tooltip" hidden></div>
+<script>
+const $ = id => document.getElementById(id);
+const SVG = "http://www.w3.org/2000/svg";
+const percent = v => Math.round(100*v) + "%";
+const whole = v => Math.round(v).toLocaleString("en");
+const short = v => new Intl.NumberFormat("en", {notation: "compact", maximumFractionDigits: 1}).format(v);
+
+function make(parent, tag, attributes = {}, text) {
+  const inSvg = tag === "svg" || (parent && parent.namespaceURI === SVG);
+  const element = inSvg ? document.createElementNS(SVG, tag) : document.createElement(tag);
+  for (const [name, value] of Object.entries(attributes)) element.setAttribute(name, value);
+  if (text !== undefined) element.textContent = text;
+  if (parent) parent.append(element);
+  return element;
+}
+
+const bySize = (key) => [["4x4", key + 4, "--small"], ["6x6", key + 6, "--large"]];
+const CHARTS = [
+  {title: "Strength (Elo)", about: "The untrained network has 0", lines: [["Elo", "elo", "--both"]], format: whole, zero: true},
+  {title: "Score against the bot", about: "Every fifth move of the bot is random", lines: bySize("bot_score"), format: percent, max: 1, zero: true, reference: [0.5, "Equal 50%"]},
+  {title: "Policy error", about: "How far its first idea is from the searched move", lines: [["Error", "policy_loss", "--both"]], format: v => v.toFixed(3), zero: true},
+  {title: "Value error", about: "How wrong it is about who will win", lines: [["Error", "value_loss", "--both"]], format: v => v.toFixed(3), zero: true},
+  {title: "Length of a game", about: "Average number of moves in self-play", lines: bySize("length"), format: whole, zero: true},
+  {title: "Draws", about: "Games that reached the move limit", lines: bySize("draws"), format: percent, zero: true},
+];
+const W = 380, H = 190, LEFT = 44, RIGHT = 14, TOP = 10, BOTTOM = 22;
+
+for (const chart of CHARTS) {
+  const card = make($("charts"), "section", {class: "card chart"});
+  make(card, "h2", {}, chart.title);
+  make(card, "p", {}, chart.about);
+  const legend = make(card, "div", {class: "legend"});
+  if (chart.lines.length > 1) for (const [name, , color] of chart.lines) {
+    const item = make(legend, "span");
+    make(item, "i", {class: "key", style: `background: var(${color})`});
+    item.append(name);
+  }
+  chart.svg = make(card, "svg", {viewBox: `0 0 ${W} ${H}`, tabindex: 0, role: "img", "aria-label": chart.title});
+  chart.svg.addEventListener("pointermove", event => {
+    const box = chart.svg.getBoundingClientRect();
+    const scale = Math.min(box.width/W, box.height/H);
+    const x = (event.clientX - box.left - (box.width - W*scale)/2)/scale;
+    if (chart.points?.length) point(chart, chart.points.reduce((a, b) => Math.abs(chart.x(b.round) - x) < Math.abs(chart.x(a.round) - x) ? b : a));
+  });
+  chart.svg.addEventListener("pointerleave", () => point(chart, null));
+  chart.svg.addEventListener("blur", () => point(chart, null));
+  chart.svg.addEventListener("focus", () => chart.points?.length && point(chart, chart.points.at(-1)));
+  chart.svg.addEventListener("keydown", event => {
+    const change = {ArrowLeft: -1, ArrowRight: 1}[event.key];
+    if (!change || !chart.points?.length) return;
+    event.preventDefault();
+    const now = chart.points.indexOf(chart.pointed);
+    point(chart, chart.points[Math.max(0, Math.min(chart.points.length - 1, now + change))]);
+  });
+}
+
+// Clean numbers for the axis, about four of them
+function ticks(low, high) {
+  const rough = (high - low)/4 || 1;
+  const power = 10**Math.floor(Math.log10(rough));
+  const step = [1, 2, 5, 10].map(n => n*power).find(n => n >= rough);
+  const result = [];
+  for (let v = Math.floor(low/step + 1e-9)*step; v < high + step*(1 - 1e-6); v += step) result.push(v);
+  return result;
+}
+
+function draw(chart, metrics) {
+  const svg = chart.svg;
+  svg.replaceChildren();
+  chart.points = metrics.filter(m => chart.lines.some(([, key]) => m[key] !== undefined));
+  if (!chart.points.length) {
+    make(svg, "text", {x: W/2, y: H/2, "text-anchor": "middle"}, "Nothing yet");
+    return;
+  }
+  const values = chart.points.flatMap(m => chart.lines.map(([, key]) => m[key])).filter(v => v !== undefined);
+  let low = Math.min(...values), high = Math.max(...values);
+  if (chart.zero) low = Math.min(0, low);
+  if (chart.max !== undefined) high = chart.max;
+  if (high <= low) high = low + (chart.format === percent ? 0.1 : 1);
+  const marks = chart.max === 1 ? [0, 0.25, 0.5, 0.75, 1] : ticks(low, high);
+  low = marks[0]; high = marks.at(-1);
+  const first = chart.points[0].round, last = Math.max(first + 1, chart.points.at(-1).round);
+  chart.x = round => LEFT + (round - first)/(last - first)*(W - LEFT - RIGHT);
+  chart.y = v => H - BOTTOM - (v - low)/(high - low)*(H - TOP - BOTTOM);
+
+  for (const v of marks) {
+    make(svg, "line", {x1: LEFT, x2: W - RIGHT, y1: chart.y(v), y2: chart.y(v), stroke: "var(--line)"});
+    make(svg, "text", {x: LEFT - 6, y: chart.y(v) + 4, "text-anchor": "end"}, chart.format === whole ? (high >= 10000 ? short(v) : whole(v)) : chart.format === percent ? percent(v) : +v.toFixed(3));
+  }
+  make(svg, "text", {x: LEFT, y: H - 5}, "Round " + first);
+  if (chart.points.length > 1) make(svg, "text", {x: W - RIGHT, y: H - 5, "text-anchor": "end"}, last);
+  if (chart.reference) {
+    const [v, name] = chart.reference;
+    make(svg, "line", {x1: LEFT, x2: W - RIGHT, y1: chart.y(v), y2: chart.y(v), stroke: "var(--muted)", "stroke-width": 1.5, "stroke-dasharray": "6 4"});
+    make(svg, "text", {x: LEFT + 4, y: chart.y(v) + 13}, name);
+  }
+  for (const [, key, color] of chart.lines) {
+    const points = chart.points.filter(m => m[key] !== undefined);
+    if (!points.length) continue;
+    make(svg, "polyline", {points: points.map(m => `${chart.x(m.round)},${chart.y(m[key])}`).join(" "), fill: "none",
+      stroke: `var(${color})`, "stroke-width": 2, "stroke-linejoin": "round", "stroke-linecap": "round"});
+    const end = points.at(-1);
+    make(svg, "circle", {cx: chart.x(end.round), cy: chart.y(end[key]), r: 4, fill: `var(${color})`, stroke: "var(--surface)", "stroke-width": 2});
+  }
+  chart.hover = make(svg, "g");
+  if (chart.pointed) {
+    const same = chart.points.find(m => m.round === chart.pointed.round);
+    if (same) point(chart, same, true); else point(chart, null);
+  }
+}
+
+function point(chart, metric, quiet) {
+  chart.pointed = metric;
+  chart.hover?.replaceChildren();
+  if (!metric) { $("tooltip").hidden = true; return; }
+  const x = chart.x(metric.round);
+  make(chart.hover, "line", {x1: x, x2: x, y1: TOP, y2: H - BOTTOM, stroke: "var(--muted)"});
+  for (const [, key, color] of chart.lines) if (metric[key] !== undefined)
+    make(chart.hover, "circle", {cx: x, cy: chart.y(metric[key]), r: 4, fill: `var(${color})`, stroke: "var(--surface)", "stroke-width": 2});
+  if (quiet) return;
+
+  const tip = $("tooltip");
+  tip.replaceChildren();
+  make(tip, "div", {}, "Round " + metric.round);
+  for (const [name, key, color] of chart.lines) if (metric[key] !== undefined) {
+    const row = make(tip, "div");
+    make(row, "i", {class: "key", style: `background: var(${color})`});
+    make(row, "strong", {}, chart.format(metric[key]) + " ");
+    make(row, "span", {}, name);
+  }
+  tip.hidden = false;
+  const box = chart.svg.getBoundingClientRect();
+  const scale = Math.min(box.width/W, box.height/H);
+  const px = box.left + (box.width - W*scale)/2 + x*scale;
+  tip.style.top = box.top + 8 + "px";
+  tip.style.left = (px + 12 + tip.offsetWidth > innerWidth ? px - 12 - tip.offsetWidth : px + 12) + "px";
+}
+
+// The latest game, move by move, with the colors of the game itself
+const NAMES = {2: ["RED", "BLUE"], 4: ["RED", "GREEN", "BLUE", "YELLOW"]};
+const COLORS = {RED: "#ff384c", GREEN: "#32e164", BLUE: "#3c82ff", YELLOW: "#ffc428"};
+let replay = null, waiting = null, playing = true;
+
+function turretCell(turret) {
+  const n = turret % replay.size, player = Math.floor(turret/replay.size);
+  const side = replay.players === 2 ? 2*player : player;
+  return [[n, -1], [replay.size, n], [n, replay.size], [-1, n]][side];
+}
+
+function drawBoard() {
+  const step = replay.steps[+$("step").value], size = replay.size, names = NAMES[replay.players];
+  const board = $("board");
+  board.setAttribute("viewBox", `-1.15 -1.15 ${size + 2.3} ${size + 2.3}`);
+  board.replaceChildren();
+  step.turns.forEach((turns, i) => {
+    const x = i % size, y = Math.floor(i/size);
+    make(board, "rect", {x: x + .04, y: y + .04, width: .92, height: .92, rx: .08, fill: step.move === i ? "#3e3a7a" : "#262a3e"});
+    // Points at the exit, with a line where the laser is turned
+    make(board, "path", {d: "M-.3 0H.18M.04 -.16L.24 0L.04 .16", transform: `translate(${x + .5} ${y + .5}) rotate(${90*turns})`,
+      fill: "none", stroke: "#9aa6d0", "stroke-width": .07, "stroke-linecap": "round", "stroke-linejoin": "round"});
+  });
+  step.working.forEach((working, i) => {
+    const [x, y] = turretCell(i), color = COLORS[names[Math.floor(i/size)]];
+    make(board, "circle", {cx: x + .5, cy: y + .5, r: .3, fill: working ? color : "none", stroke: working ? "none" : "#50577a", "stroke-width": .05});
+    if (!working) make(board, "path", {d: `M${x + .38} ${y + .38}l.24 .24m0 -.24l-.24 .24`, stroke: "#50577a", "stroke-width": .05});
+  });
+  if (step.path) {
+    const color = COLORS[names[step.player]];
+    const cells = [turretCell(step.player*size + step.move - size*size), ...step.path];
+    // At a portal the next tile is far away, so the line starts over there
+    let d = "";
+    cells.forEach(([x, y], i) => {
+      const near = i && Math.abs(x - cells[i - 1][0]) + Math.abs(y - cells[i - 1][1]) === 1;
+      if (i && !near) {
+        const way = Math.sign(cells[i - 1][0] - x);
+        d += `h${way*.6}M${x + .5 - way*.6} ${y + .5}`;
+      }
+      d += `${i ? "L" : "M"}${x + .5} ${y + .5}`;
+    });
+    if (step.target >= 0 && step.target !== step.player*size + step.move - size*size) {
+      const [x, y] = turretCell(step.target);
+      d += `L${x + .5} ${y + .5}`;
+    }
+    make(board, "path", {d, fill: "none", stroke: color, "stroke-width": .16, opacity: .4, "stroke-linejoin": "round"});
+    make(board, "path", {d, fill: "none", stroke: "#fff", "stroke-width": .05, "stroke-linejoin": "round"});
+    if (step.target >= 0) {
+      const [x, y] = turretCell(step.target);
+      make(board, "circle", {cx: x + .5, cy: y + .5, r: .42, fill: "none", stroke: "#ffd250", "stroke-width": .08});
+    }
+  }
+
+  const number = +$("step").value + 1, name = names[step.player];
+  if (step.move === null) $("move").textContent = replay.winner < 0 ? "Draw: too many moves" : `${names[replay.winner]} wins`;
+  else {
+    const what = step.move < size*size ? "turns a mirror" : step.target < 0 ? "shoots, and the laser gets stuck" : "shoots";
+    $("move").textContent = `Move ${number} of ${replay.steps.length - 1}: ${name} ${what}, expects ${percent(step.value)}`;
+  }
+}
+
+function setReplay(game) {
+  replay = game;
+  waiting = null;
+  $("replay-title").textContent = `Self-play game from round ${game.round}, ${game.size}x${game.size}`;
+  $("step").max = game.steps.length - 1;
+  $("step").value = 0;
+  drawBoard();
+}
+$("step").addEventListener("input", () => { playing = false; $("play").textContent = "Play"; if (replay) drawBoard(); });
+$("play").addEventListener("click", () => { playing = !playing; $("play").textContent = playing ? "Pause" : "Play"; });
+let rest = 0;
+setInterval(() => {
+  if (!replay || !playing) return;
+  if (+$("step").value < +$("step").max) { $("step").value = +$("step").value + 1; rest = 0; drawBoard(); }
+  else if (++rest > 4) { rest = 0; setReplay(waiting || replay); }
+}, 700);
+
+function tile(name, value) {
+  const card = make($("tiles"), "div", {class: "card"});
+  make(card, "span", {style: "color: var(--muted)"}, name);
+  make(card, "strong", {}, value);
+}
+
+function duration(seconds) {
+  const minutes = Math.floor(seconds/60);
+  return minutes < 60 ? `${minutes} min` : `${Math.floor(minutes/60)} h ${minutes % 60} min`;
+}
+
+const COLUMNS = [["Round", "round", whole], ["Games", "games", whole], ["Elo", "elo", whole], ["Bot 4x4", "bot_score4", percent], ["Bot 6x6", "bot_score6", percent],
+  ["Policy error", "policy_loss", v => v.toFixed(3)], ["Value error", "value_loss", v => v.toFixed(3)], ["Length 4x4", "length4", whole], ["Length 6x6", "length6", whole],
+  ["Draws 4x4", "draws4", percent], ["Draws 6x6", "draws6", percent], ["Time", "seconds", duration]];
+
+let shown = null, data = null;
+function show() {
+  const {status, metrics} = data, last = metrics.at(-1) || {};
+  for (const id of ["status", "tiles", "columns", "numbers"]) $(id).hidden = false;
+
+  const silent = Date.now()/1000 - status.time > 60;
+  const running = !silent && status.phase !== "Stopped";
+  $("phase").textContent = running ? `Round ${status.round}: ${status.phase}` : "Not running";
+  $("detail").textContent = running ? percent(status.progress) + (status.device === "cpu" ? ", on the processor (slow)" : "") : `Last active ${new Date(1000*status.time).toLocaleString()}`;
+  $("progress").value = running ? status.progress : 0;
+
+  $("tiles").replaceChildren();
+  tile("Strength (Elo)", whole(status.elo));
+  tile("Finished rounds", whole(last.round || 0));
+  tile("Games played", short(last.games || 0));
+  tile("Positions learned", short(last.positions || 0));
+  tile("Positions per second", last.speed ? short(last.speed) : "–");
+  tile("Training time", duration(last.seconds || 0));
+
+  const range = +$("range").value;
+  const visible = range ? metrics.slice(-range) : metrics;
+  for (const chart of CHARTS) draw(chart, visible);
+
+  const table = $("table");
+  table.replaceChildren();
+  const head = make(table, "tr");
+  for (const [name] of COLUMNS) make(head, "th", {}, name);
+  for (const metric of visible.slice().reverse()) {
+    const row = make(table, "tr");
+    for (const [, key, format] of COLUMNS) make(row, "td", {}, metric[key] === undefined ? "" : format(metric[key]));
+  }
+
+  if (data.game) {
+    if (!replay || shown !== $("run").value) setReplay(data.game);
+    else if (data.game.round !== replay.round) waiting = data.game;     // After this one
+  }
+  shown = $("run").value;
+}
+
+async function update() {
+  try {
+    const runs = await (await fetch("/runs")).json();
+    const select = $("run");
+    if (runs.join() !== [...select.options].map(o => o.value).join() && runs.length) {
+      const chosen = select.value;
+      select.replaceChildren(...runs.map(name => new Option(name, name)));
+      if (runs.includes(chosen)) select.value = chosen;
+    }
+    select.hidden = $("range").hidden = !runs.length;
+    $("empty").hidden = runs.length > 0;
+    if (runs.length) {
+      const chosen = select.value;
+      const answer = await (await fetch("/runs/" + encodeURIComponent(chosen))).json();
+      if (chosen === select.value) { data = answer; show(); }
+    }
+  } catch (error) {
+    console.error(error);
+    $("phase").textContent = "No contact with the dashboard program";
+    $("detail").textContent = "";
+  }
+}
+$("run").addEventListener("change", update);
+$("range").addEventListener("change", () => data && show());
+update();
+setInterval(update, 2000);
+</script>
+</body>
+</html>

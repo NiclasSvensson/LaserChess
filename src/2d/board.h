@@ -6,6 +6,7 @@
 #include <vector>
 #include <SFML/Graphics.hpp>
 #include "button.h"
+#include "computerplayer.h"
 #include "explosion.h"
 #include "laser.h"
 #include "mirror.h"
@@ -20,6 +21,7 @@ class Board {
     private:
         const Resource &resource;
         Rules rules;
+        std::optional<ComputerPlayer> computer;     // Empty when people play each other
         int size;
         int scale;                          // Size of one sprite pixel on the screen
         std::vector<Mirror> mirrors;        // Row by row
@@ -40,11 +42,14 @@ class Board {
         void EndTurn();
         void UpdateVictory(float seconds);
         void Fire(int index);
+        void Rotate(Cell cell);
+        bool IsComputerTurn() const;
         void DrawTurretGlow(sf::RenderTarget &target) const;
         void DrawBackMirrors(sf::RenderTarget &target) const;
 
     public:
-        Board(int size, int minutes, int player_count, const Resource &resource);
+        Board(int size, int minutes, int player_count, const Resource &resource,
+              Difficulty difficulty, std::shared_ptr<const Network> network);
         int GetSize() const;
         Side GetActiveSide() const;
         // True when the player pressed "go back"

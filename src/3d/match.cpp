@@ -31,12 +31,16 @@ static Vector3 Along(Vector3 from, Cell direction, float distance) {
     return Vector3Add(from, Vector3Scale(ToWorld(direction), distance));
 }
 
-Match::Match(int size, int minutes, int player_count, const Models &models)
+Match::Match(int size, int minutes, int player_count, const Models &models,
+             Difficulty difficulty, std::shared_ptr<const Network> network)
     : models(models), rules(size, minutes, player_count), size(size), charge(0), acting(false),
       settle(0), break_delay(0), age(0), win_age(0), next_rocket(0),
       camera(10.5f + 3.0f*size), sky_light({0, 0, 0}), sky_direction({0, 0, 1}),
       back_button({20, WINDOW_HEIGHT - 76, 180, 56}, "GO BACK")
 {
+    if (difficulty != Difficulty::Off)
+        computer.emplace(network, difficulty);
+
     for (int row = 0; row < size; row++) {
         for (int col = 0; col < size; col++) {
             MirrorState mirror;
@@ -67,7 +71,8 @@ bool Match::IsActive(int turret) const {
 
 // With two players everybody gets to sit behind their own turrets
 void Match::FaceActivePlayer(bool jump) {
-    if (rules.GetPlayers().size() > 2)
+    // Against the computer, the camera stays behind the person who plays
+    if (rules.GetPlayers().size() > 2 || (IsComputerTurn() && !jump))
         return;
 
     const float yaw = rules.GetPlayers()[rules.GetActivePlayer()].side == Side::Top ? 180 : 0;
@@ -115,6 +120,21 @@ Match::Pointed Match::FindPointed() const {
         }
     }
     return result;
+}
+
+bool Match::IsComputerTurn() const {
+    return computer && !rules.IsOver() && computer->Plays(rules.GetActivePlayer());
+}
+
+void Match::Play(const Pointed &move) {
+    if (move.mirror) {
+        rules.Rotate(*move.mirror);
+        mirrors[move.mirror->row*size + move.mirror->col].pending++;
+    } else {
+        charging = move.turret;
+        charge = 0;
+    }
+    acting = true;
 }
 
 // Turns the way of the laser into lines to draw
@@ -334,17 +354,15 @@ bool Match::Update(float seconds) {
         acting = !rules.RunClock(seconds);
 
     // One move per turn, and none after the game is over
-    pointed = acting || rules.IsOver() ? Pointed{} : FindPointed();
-    if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
-        if (pointed.mirror) {
-            rules.Rotate(*pointed.mirror);
-            mirrors[pointed.mirror->row*size + pointed.mirror->col].pending++;
-            acting = true;
-        } else if (pointed.turret) {
-            charging = pointed.turret;
-            charge = 0;
-            acting = true;
-        }
+    pointed = acting || rules.IsOver() || IsComputerTurn() ? Pointed{} : FindPointed();
+    if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT) && (pointed.mirror || pointed.turret))
+        Play(pointed);
+
+    if (IsComputerTurn()) {
+        if (acting)
+            computer->Cancel();     // The time ran out, or the move is being shown
+        else if (const auto move = computer->Update(rules, seconds))
+            Play({move->mirror, move->turret});
     }
 
     // Out of time: the player's remaining turrets blow up one by one

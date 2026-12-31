@@ -17,7 +17,8 @@ void Game::HandleEvent(const sf::Event &event, const sf::RenderTarget &target) {
         if (board->HandleEvent(event, mouse))
             board.reset();
     } else if (menu.HandleEvent(event, mouse)) {
-        board.emplace(menu.GetBoardSize(), menu.GetMinutes(), menu.GetPlayers(), resource);
+        board.emplace(menu.GetBoardSize(), menu.GetMinutes(), menu.GetPlayers(), resource,
+                      menu.GetDifficulty(), menu.GetNetwork());
     }
 }
 

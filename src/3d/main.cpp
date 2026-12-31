@@ -29,7 +29,8 @@ int main() {
                 if (!match->Update(seconds))
                     match.reset();
             } else if (menu.Update(seconds)) {
-                match.emplace(menu.GetBoardSize(), menu.GetMinutes(), menu.GetPlayers(), models);
+                match.emplace(menu.GetBoardSize(), menu.GetMinutes(), menu.GetPlayers(), models,
+                              menu.GetDifficulty(), menu.GetNetwork());
             }
 
             BeginDrawing();

@@ -14,15 +14,15 @@ set(GAME "2D" CACHE STRING "Version of the game to build: 2D or 3D")
 set_property(CACHE GAME PROPERTY STRINGS 2D 3D)
 
 # Source files (new .cpp files are picked up automatically). The rules in
-# src/core are shared by both versions.
+# src/core and the computer player in src/ai are shared by both versions.
 if(GAME STREQUAL "2D")
-    file(GLOB SOURCES CONFIGURE_DEPENDS "src/core/*.cpp" "src/2d/*.cpp")
+    file(GLOB SOURCES CONFIGURE_DEPENDS "src/core/*.cpp" "src/ai/*.cpp" "src/2d/*.cpp")
     set(SOURCE_DIR src/2d)
 
     find_package(SFML 3 REQUIRED COMPONENTS Graphics Window System)
     set(LIBRARIES SFML::Graphics SFML::Window SFML::System)
 elseif(GAME STREQUAL "3D")
-    file(GLOB SOURCES CONFIGURE_DEPENDS "src/core/*.cpp" "src/3d/*.cpp")
+    file(GLOB SOURCES CONFIGURE_DEPENDS "src/core/*.cpp" "src/ai/*.cpp" "src/3d/*.cpp")
     set(SOURCE_DIR src/3d)
 
     # raylib is downloaded and built the first time
@@ -42,13 +42,16 @@ message(STATUS "Building the ${GAME} version")
 
 # Compile executable
 add_executable(app ${SOURCES})
-target_include_directories(app PRIVATE src/core ${SOURCE_DIR})
+target_include_directories(app PRIVATE src/core src/ai ${SOURCE_DIR})
 target_compile_options(app PRIVATE -Wall -Wextra)
+
+# The computer player thinks in its own thread
+find_package(Threads REQUIRED)
 
 # Lets the game find its images and models no matter where it is started from
 target_compile_definitions(app PRIVATE ASSET_DIR="${CMAKE_SOURCE_DIR}/assets")
 
-target_link_libraries(app PRIVATE ${LIBRARIES})
+target_link_libraries(app PRIVATE ${LIBRARIES} Threads::Threads)
 
 # No compiler warnings about raylib's own files
 if(GAME STREQUAL "3D")

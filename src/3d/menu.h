@@ -1,6 +1,9 @@
 #ifndef MENU
 #define MENU
 
+#include <map>
+#include <memory>
+#include "computerplayer.h"
 #include "models.h"
 #include "renderer.h"
 #include "ui.h"
@@ -17,6 +20,10 @@ class Menu {
         Button size_button;
         Button minutes_button;
         Button players_button;
+        Button computer_button;
+        Difficulty difficulty;
+        // Per number of players. Null if that network is missing.
+        std::map<int, std::shared_ptr<const Network>> networks;
 
         void UpdateLabels();
 
@@ -25,6 +32,9 @@ class Menu {
         int GetBoardSize() const;
         int GetMinutes() const;
         int GetPlayers() const;
+        // Off if there is no network for this number of players
+        Difficulty GetDifficulty() const;
+        std::shared_ptr<const Network> GetNetwork() const;
         // Returns true when the player pressed "start game"
         bool Update(float seconds);
         void Draw(Renderer &renderer) const;

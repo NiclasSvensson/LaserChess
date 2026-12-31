@@ -17,7 +17,8 @@ const float CHAIN_SECONDS = 0.15f;          // Between the loser's exploding tur
 const float WAVE_SECONDS = 0.07f;           // Between the rows when the mirrors spin
 const float WAVE_INTERVAL = 3.5f;
 
-Board::Board(int size, int minutes, int player_count, const Resource &resource)
+Board::Board(int size, int minutes, int player_count, const Resource &resource,
+             Difficulty difficulty, std::shared_ptr<const Network> network)
     : resource(resource),
       rules(size, minutes, player_count),
       size(size),
@@ -29,6 +30,9 @@ Board::Board(int size, int minutes, int player_count, const Resource &resource)
       age(0),
       back_button({{12, WINDOW_HEIGHT - 84}, {208, 64}}, "GO BACK")
 {
+    if (difficulty != Difficulty::Off)
+        computer.emplace(network, difficulty);
+
     for (int row = 0; row < size; row++) {
         for (int col = 0; col < size; col++) {
             const Cell cell{col, row};
@@ -138,9 +142,20 @@ void Board::UpdateVictory(float seconds) {
     }
 }
 
+bool Board::IsComputerTurn() const {
+    return computer && !victory && computer->Plays(rules.GetActivePlayer());
+}
+
+void Board::Rotate(Cell cell) {
+    rules.Rotate(cell);
+    mirrors[cell.row*size + cell.col].Rotate();
+    acting = true;
+}
+
 // Turns the way of the laser into lines to draw
 void Board::Fire(int index) {
     const Shot shot = rules.Shoot(index);
+    acting = true;
 
     // A point some sprite pixels from the center of a tile
     auto point = [&](Cell cell, Cell dir, float distance) {
@@ -198,21 +213,16 @@ void Board::Fire(int index) {
 bool Board::HandleEvent(const sf::Event &event, sf::Vector2f mouse) {
     // One move per turn, and none after the game is over
     if (const auto* press = event.getIf<sf::Event::MouseButtonPressed>();
-        press && press->button == sf::Mouse::Button::Left && !acting && !victory) {
+        press && press->button == sf::Mouse::Button::Left && !acting && !victory && !IsComputerTurn()) {
         for (int i = 0; i < size*size; i++) {
-            if (mirrors[i].Contains(mouse)) {
-                rules.Rotate({i % size, i/size});
-                mirrors[i].Rotate();
-                acting = true;
-            }
+            if (mirrors[i].Contains(mouse))
+                Rotate({i % size, i/size});
         }
 
         for (int i = 0; i < rules.GetTurretCount(); i++) {
             if (rules.GetOwner(i) == rules.GetActivePlayer() && !rules.IsBroken(i)
-                && turrets[i].Contains(mouse)) {
+                && turrets[i].Contains(mouse))
                 Fire(i);
-                acting = true;
-            }
         }
     }
 
@@ -226,6 +236,17 @@ void Board::Update(float seconds, sf::Vector2f mouse) {
     if (!acting && !victory)
         acting = !rules.RunClock(seconds);
 
+    if (IsComputerTurn()) {
+        if (acting) {
+            computer->Cancel();     // The time ran out, or the move is being shown
+        } else if (const auto move = computer->Update(rules, seconds)) {
+            if (move->mirror)
+                Rotate(*move->mirror);
+            else
+                Fire(*move->turret);
+        }
+    }
+
     // Out of time: the player's remaining turrets blow up one by one
     if (acting && rules.IsOutOfTime()) {
         break_delay -= seconds;
@@ -237,7 +258,7 @@ void Board::Update(float seconds, sf::Vector2f mouse) {
         }
     }
 
-    const sf::Vector2f tile_mouse = acting || victory ? MOUSE_NOWHERE : mouse;
+    const sf::Vector2f tile_mouse = acting || victory || IsComputerTurn() ? MOUSE_NOWHERE : mouse;
     for (Mirror &mirror : mirrors)
         mirror.Update(seconds, tile_mouse);
     for (int i = 0; i < static_cast<int>(turrets.size()); i++)
